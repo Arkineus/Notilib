@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.chantier
+*.chantier-wal
+*.chantier-shm
+sortie/
+dist/
+build/

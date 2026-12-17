@@ -1,0 +1,11 @@
+[project]
+name = "notices-bcdi"
+version = "0.1.0"
+description = "Liste d'ISBN vers notices MémoNotices pour BCDI (BnF, Sudoc)"
+readme = "README.md"
+license = {text = "GPL-3.0-or-later"}
+requires-python = ">=3.10"
+dependencies = ["lxml>=4.9"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

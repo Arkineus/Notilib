@@ -1,0 +1,143 @@
+<!ELEMENT MEMO_NOTICES (NOTICES+)>
+     <!ELEMENT NOTICES (NOTICE_PARTIE?, NOTICE_GENERALE?)>
+                 <!ELEMENT NOTICE_PARTIE (TYPE_NOTICE_N+, SUPPORT_N+, LANGUE_N?, TITRE_N+, SIGNIFICATIF_N?,
+                 CATALOGUE_N?, TITRE_NG_N+, NOTICE_GENERALE+, AUTEURS_N?, AUTEURS*, FONCTIONS_N?, COLLATION_N?,
+                 NOTES_N?, IDENTITE_N?, DATE_PARUTION_N?, DATE_SAISIE_N?, DATE_MODIF_N?,
+                 LIEN_N?, TEMPORAIRE_N?, RESUME_N?, DESCRIPTEURS_N?, MOTS_CLES_N?, INDICES_N?,
+                 DISCIPLINES_N?, NATURES_N?, NIVEAUX_N?, PUBLICS_N?, GENRES_N?, RESSOURCE_1_N?, RESSOURCES?,
+                 RESSOURCE_2_N?, RESSOURCES?, RESSOURCE_3_N?, RESSOURCES?,
+                 DIVNOT_N?, DATE_PER_N?, TYPES_NATURE_N? )>
+                          <!ELEMENT TYPE_NOTICE_N (#PCDATA)>
+                          <!ELEMENT SUPPORT_N (#PCDATA)>
+                          <!ELEMENT LANGUE_N (#PCDATA)>
+                          <!ELEMENT TITRE_N (#PCDATA)>
+                          <!ELEMENT SIGNIFICATIF_N (#PCDATA)>
+                          <!ELEMENT CATALOGUE_N (#PCDATA)>
+                          <!ELEMENT TITRE_NG_N (#PCDATA)>
+                          <!ELEMENT NOTICE_GENERALE (TYPE_DOC_N+, COTE_N?, EDITION_N?, ISBN_N?, EDITEURS_N?,
+                          EDITEURS?, NO_NORMALISE_N?, CODE_BARRE_N?, ISSN_N?, COLLECTION_N?, COLLECTIONS?,
+                          NO_COLLECTION_N?, COUT_N?,  NB_EXE_N?, TYPE_NOTICE_N+, SUPPORT_N+,  STANDARD_N?,
+                          LANGUE_N? , TITRE_N+, SIGNIFICATIF_N?, CATALOGUE_N?, TITRE_NG_N+, AUTEURS_N?, AUTEURS?,
+                          FONCTIONS_N? , COLLATION_N?, NOTES_N?, IDENTITE_N?, DATE_PARUTION_N?, DATE_SAISIE_N?,
+                          DATE_MODIF_N? , LIEN_N?, TEMPORAIRE_N?, RESUME_N?, DESCRIPTEURS_N?, MOTS_CLES_N?,
+                          INDICES_N?, CENTRE_DINTERET_N?, DISCIPLINES_N?, NATURES_N?, NIVEAUX_N?, PUBLICS_N?,
+                          GENRES_N?, RESSOURCE_1_N?, RESSOURCES?, RESSOURCE_2_N?, RESSOURCES?, RESSOURCE_3_N?,
+                          RESSOURCES? , DIVNOT_N?, DATE_PER_N?, TYPES_NATURE_N?, EXEMPLAIRES* )>
+                                    <!ELEMENT TYPE_DOC_N (#PCDATA)>
+                                    <!ELEMENT COTE_N (#PCDATA)>
+                                    <!ELEMENT EDITION_N (#PCDATA)>
+                                    <!ELEMENT ISBN_N (#PCDATA)>
+                                    <!ELEMENT EDITEURS_N (#PCDATA)>
+                                    <!ELEMENT EDITEURS (EDITEUR_E+, AUTRES_FORMES_E?, IDENTITE_E_E?, ISBN_E_E?,
+                                    ADRESSE_E? , CODE_POSTAL_E?, VILLE_E?, PAYS_E?, RESSOURCE_E_E?, RESSOURCES?,
+                                    AGENT_E? , ADRESSE_A_E?, TEL_A_E?, FAX_A_E?, MEL_A_E?, CODE_POSTAL_A_E?, VILLE_A_E?,
+                                    DATE_DE_PASSAGE_A_E? , TEMP_E_E?, DIVEDIT_E?)>
+                                             <!ELEMENT EDITEUR_E (#PCDATA)>
+                                             <!ELEMENT AUTRES_FORMES_E (#PCDATA)>
+                                             <!ELEMENT IDENTITE_E_E (#PCDATA)>
+                                             <!ELEMENT ISBN_E_E (#PCDATA)>
+                                             <!ELEMENT ADRESSE_E (#PCDATA)>
+                                             <!ELEMENT CODE_POSTAL_E (#PCDATA)>
+                                             <!ELEMENT VILLE_E (#PCDATA)>
+                                             <!ELEMENT PAYS_E (#PCDATA)>
+                                             <!ELEMENT RESSOURCE_E_E (#PCDATA)>
+                                             <!ELEMENT RESSOURCES (RESSOURCE_L+, IDENTITE_R_L?, TYPE_R_L?, FORMAT_L?,
+                                             ADRESSE_L? , NOTES_L?, DROITS_L?, DIVRESS_L? )>
+                                                       <!ELEMENT  RESSOURCE_L (#PCDATA)>
+                                                       <!ELEMENT  IDENTITE_R_L (#PCDATA)>
+                                                       <!ELEMENT  TYPE_R_L (#PCDATA)>
+                                                       <!ELEMENT  FORMAT_L (#PCDATA)>
+                                                       <!ELEMENT  ADRESSE_L (#PCDATA)>
+                                                       <!ELEMENT  NOTES_L (#PCDATA)>
+                                                       <!ELEMENT  DROITS_L (#PCDATA)>
+                                                       <!ELEMENT  DIVRESS_L (#PCDATA)>                                             
+                                             <!ELEMENT AGENT_E (#PCDATA)>
+                                             <!ELEMENT ADRESSE_A_E (#PCDATA)>
+                                             <!ELEMENT TEL_A_E (#PCDATA)>
+                                             <!ELEMENT FAX_A_E (#PCDATA)>
+                                             <!ELEMENT MEL_A_E (#PCDATA)>
+                                             <!ELEMENT CODE_POSTAL_A_E (#PCDATA)>
+                                             <!ELEMENT VILLE_A_E (#PCDATA)>
+                                             <!ELEMENT DATE_DE_PASSAGE_A_E (#PCDATA)>
+                                             <!ELEMENT TEMP_E_E (#PCDATA)>
+                                             <!ELEMENT DIVEDIT_E (#PCDATA)>
+                                    <!ELEMENT NO_NORMALISE_N (#PCDATA)>
+                                    <!ELEMENT CODE_BARRE_N (#PCDATA)>
+                                    <!ELEMENT ISSN_N (#PCDATA)>
+                                    <!ELEMENT COLLECTION_N (#PCDATA)>
+                                    <!ELEMENT COLLECTIONS (COLLECTION_C+, AUTRES_FORMES_C?, IDENTITE_C_C?, ISSN_C_C?,
+                                    PERIODICITE_C? , SUPPORT_C_C?, TYPE_C_C?, RESPONSABLE_C?, AUTEURS?, EDITEUR_C?,
+                                    EDITEURS?, SUITE_DE_C?, DEVIENT_C?, RESSOURCE_C_C?, RESSOURCES?, NOTES_C?,INDICE_C?,
+                                    DISCIPLINES_C_C?, TEMP_C_C? )>
+                                             <!ELEMENT COLLECTION_C (#PCDATA)>
+                                             <!ELEMENT AUTRES_FORMES_C (#PCDATA)>
+                                             <!ELEMENT IDENTITE_C_C (#PCDATA)>
+                                             <!ELEMENT ISSN_C_C (#PCDATA)>
+                                             <!ELEMENT PERIODICITE_C (#PCDATA)>
+                                             <!ELEMENT SUPPORT_C_C (#PCDATA)>
+                                             <!ELEMENT TYPE_C_C (#PCDATA)>
+                                             <!ELEMENT RESPONSABLE_C (#PCDATA)>
+                                             <!ELEMENT EDITEUR_C (#PCDATA)>
+                                             <!ELEMENT SUITE_DE_C (#PCDATA)>
+                                             <!ELEMENT DEVIENT_C (#PCDATA)>
+                                             <!ELEMENT RESSOURCE_C_C (#PCDATA)>
+                                             <!ELEMENT NOTES_C (#PCDATA)>
+                                             <!ELEMENT INDICE_C (#PCDATA)>
+                                             <!ELEMENT DISCIPLINES_C_C (#PCDATA)>
+                                             <!ELEMENT TEMP_C_C (#PCDATA)>                            
+                                    <!ELEMENT NO_COLLECTION_N (#PCDATA)>
+                                    <!ELEMENT COUT_N (#PCDATA)>    
+                                    <!ELEMENT NB_EXE_N (#PCDATA)>
+                                    <!ELEMENT STANDARD_N (#PCDATA)>
+                                    <!ELEMENT AUTEURS_N (#PCDATA)>
+                                    <!ELEMENT AUTEURS (AUTEUR_A+, AUTRES_FORMES_A?, IDENTITE_A_A?, DATE_DE_NAISSANCE_A?,
+                                    DATE_DE_DECES_A?, CARACTERISTIQUES_A?, TYPE_AUTEUR_A?, NOTES_A?, RESSOURCE_A_A?,
+                                    RESSOURCES?, DIVAUT_A? )>
+                                             <!ELEMENT AUTEUR_A (#PCDATA)>
+                                             <!ELEMENT AUTRES_FORMES_A (#PCDATA)>
+                                             <!ELEMENT IDENTITE_A_A (#PCDATA)>
+                                             <!ELEMENT DATE_DE_NAISSANCE_A (#PCDATA)>
+                                             <!ELEMENT DATE_DE_DECES_A (#PCDATA)>
+                                             <!ELEMENT CARACTERISTIQUES_A (#PCDATA)>
+                                             <!ELEMENT TYPE_AUTEUR_A (#PCDATA)>
+                                             <!ELEMENT NOTES_A (#PCDATA)>
+                                             <!ELEMENT RESSOURCE_A_A (#PCDATA)>
+                                             <!ELEMENT DIVAUT_A (#PCDATA)>
+                                    <!ELEMENT FONCTIONS_N (#PCDATA)>
+                                    <!ELEMENT COLLATION_N (#PCDATA)>
+                                    <!ELEMENT NOTES_N (#PCDATA)>
+                                    <!ELEMENT IDENTITE_N (#PCDATA)>
+                                    <!ELEMENT DATE_PARUTION_N (#PCDATA)>
+                                    <!ELEMENT DATE_SAISIE_N (#PCDATA)>
+                                    <!ELEMENT DATE_MODIF_N (#PCDATA)>
+                                    <!ELEMENT LIEN_N (#PCDATA)>
+                                    <!ELEMENT TEMPORAIRE_N (#PCDATA)>
+                                    <!ELEMENT RESUME_N (#PCDATA)>
+                                    <!ELEMENT DESCRIPTEURS_N (#PCDATA)>
+                                    <!ELEMENT MOTS_CLES_N (#PCDATA)>
+                                    <!ELEMENT INDICES_N (#PCDATA)>
+                                    <!ELEMENT CENTRE_DINTERET_N (#PCDATA)>
+                                    <!ELEMENT DISCIPLINES_N (#PCDATA)>
+                                    <!ELEMENT NATURES_N (#PCDATA)>
+                                    <!ELEMENT NIVEAUX_N (#PCDATA)>
+                                    <!ELEMENT PUBLICS_N (#PCDATA)>
+                                    <!ELEMENT GENRES_N (#PCDATA)>
+                                    <!ELEMENT RESSOURCE_1_N (#PCDATA)>
+                                    <!ELEMENT RESSOURCE_2_N (#PCDATA)>
+                                    <!ELEMENT RESSOURCE_3_N (#PCDATA)>
+                                    <!ELEMENT DIVNOT_N (#PCDATA)>
+                                    <!ELEMENT DATE_PER_N (#PCDATA)>
+                                    <!ELEMENT TYPES_NATURE_N (#PCDATA)>
+                                    <!ELEMENT EXEMPLAIRES (CODE_EXEMPLAIRE_X?, COTE_E_X?, EMPLACEMENT_X?, ETAT_X?, TEMP_E_X?,
+                                    RESSOURCE_E_X?, RESSOURCES?, DATE_ACHAT_E_X?, DATE_SAISIE_E_X?, DATE_MODIF_E_X?, COUT_E_X?, DIVERS_X? )>
+                                             <!ELEMENT CODE_EXEMPLAIRE_X (#PCDATA)>
+                                             <!ELEMENT COTE_E_X (#PCDATA)>
+                                             <!ELEMENT EMPLACEMENT_X (#PCDATA)>
+                                             <!ELEMENT ETAT_X (#PCDATA)>
+                                             <!ELEMENT TEMP_E_X (#PCDATA)>
+                                             <!ELEMENT RESSOURCE_E_X (#PCDATA)>
+                                             <!ELEMENT DATE_ACHAT_E_X (#PCDATA)>
+                                             <!ELEMENT DATE_SAISIE_E_X (#PCDATA)>
+                                             <!ELEMENT DATE_MODIF_E_X (#PCDATA)>
+                                             <!ELEMENT COUT_E_X (#PCDATA)>
+                                             <!ELEMENT DIVERS_X (#PCDATA)>
