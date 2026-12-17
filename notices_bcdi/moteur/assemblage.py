@@ -154,6 +154,24 @@ def notice_finale(isbn, versions, hints, series_cat, reglages=None, principale=N
     return None
 
 
+def notice_vide(isbn):
+    """Notice à saisir entièrement à la main, pour un livre absent de tous les catalogues."""
+    return {
+        'isbn': isbn, 'cat': 'R', 'cote': '', 'title': '', 'edition': '', 'pubs': [], 'coll': None,
+        'collno': '', 'issn': '', 'langs': ['Fre'], 'auts': [], 'collation': '', 'year': '',
+        'resume': '', 'kw': [], 'dewey': '', 'dew_src': '', 'nature': R.NATURE['R'], 'tn': 'Fiction',
+        'ark': '', 'flags': ['notice saisie à la main (livre absent de la BnF et du Sudoc)'],
+        'series': '', 'typedoc': 'Texte imprimé', 'support': 'Livre', 'auteur_cote': '',
+        'titre_cote': '', 'src': 'Saisie manuelle', 'liens': [], 'via': '',
+    }
+
+
+def auteur(nom, fonction='Auteur', collectivite=False):
+    """Auteur saisi à la main, au format attendu par l'export."""
+    return {'name': nom, 'type': 'Collectivité' if collectivite else 'Personne physique',
+            'role': fonction, 'dates': '', 'tag': '700', 'sur': nom.split(',')[0].strip()}
+
+
 # ------------------------------------------------------------------ corrections manuelles
 def appliquer_corrections(n, corrections, reglages=None):
     """Applique les valeurs saisies à la main. Une valeur corrigée n'est jamais écrasée :
@@ -166,10 +184,18 @@ def appliquer_corrections(n, corrections, reglages=None):
     for champ, valeur in corrections.items():
         if champ in CHAMPS_MODIFIABLES:
             n[champ] = valeur
+    manuelle = n.get('src') == 'Saisie manuelle'
+    if manuelle:
+        if 'series' not in corrections and n.get('coll') and n.get('cat') in ('R', 'VO', 'C', 'P', 'T', 'BD', 'M', 'A'):
+            n['series'] = n['coll']
+        if 'titre_cote' not in corrections:
+            n['titre_cote'] = n.get('title') or ''
+        if 'auteur_cote' not in corrections and n.get('auts'):
+            n['auteur_cote'] = n['auts'][0].get('sur', '')
     if 'cat' in corrections:
         n['nature'] = R.NATURE.get(n['cat'], '')
         n['tn'] = 'Documentaire' if n['cat'] in ('DOC', 'O') else 'Fiction'
-    if CHAMPS_COTE & set(corrections) and 'cote' not in corrections:
+    if (manuelle or CHAMPS_COTE & set(corrections)) and 'cote' not in corrections:
         n['cote'], _ = R.calculer_cote(n['cat'], n.get('dewey', '') if n['cat'] == 'DOC' else '',
                                        n.get('auteur_cote', ''), n.get('titre_cote', ''),
                                        n.get('series', ''), rg)
@@ -195,9 +221,11 @@ def assembler_lot(isbns, reponses, reglages=None, choix=None):
         c = choix.get(isbn, {})
         n = notice_finale(isbn, versions[isbn], hints, series_cat, rg, c.get('principale'))
         if n is None:
-            absents.append(isbn)
-            continue
-        if n['src'] == 'BnF':
+            if not (c.get('corrections') or {}).get('title'):
+                absents.append(isbn)
+                continue
+            n = notice_vide(isbn)
+        if n['src'] == 'BnF' and reponses.get(isbn):
             n['via'] = (reponses[isbn].get('BnF') or {}).get('via', '')
         n = appliquer_corrections(n, c.get('corrections'), rg)
         notices.append(n)

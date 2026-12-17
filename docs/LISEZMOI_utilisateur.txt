@@ -1,0 +1,19 @@
+NOTICES BCDI - version portable pour Windows 10 et 11
+======================================================
+
+Installation : aucune. Dézippez le dossier où vous voulez (Documents, clé USB...),
+puis double-cliquez sur « Notices BCDI.exe ».
+
+Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » :
+le logiciel n'est pas signé (la signature est payante). Cliquez sur
+« Informations complémentaires », puis sur « Exécuter quand même ».
+
+Le logiciel a besoin d'internet pour interroger la BnF (catalogue.bnf.fr) et le
+Sudoc (www.sudoc.fr). Si l'établissement filtre internet, ces deux adresses doivent
+être autorisées.
+
+Vos chantiers sont enregistrés dans Documents\Notices BCDI. Pour sauvegarder un
+chantier, copiez son fichier « .chantier ».
+
+Logiciel libre sous licence GNU GPL v3 (voir LICENSE.txt).
+Retours et signalements : par mail à l'auteur (adresse sur la page de téléchargement).

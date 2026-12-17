@@ -13,15 +13,19 @@ liste d'ISBN (scannés à la douchette, collés ou lus dans un fichier) en notic
 - Aucune intelligence artificielle : ce que les catalogues ne donnent pas (descripteurs
   Motbis, Dewey manquante), la documentaliste le saisit.
 
-> **État : en développement.** Le moteur de catalogage est prêt et testé ; l'interface
-> Windows arrive à l'étape suivante. Il n'y a pas encore de version à télécharger.
+> **État : en développement (version 0.1).** Le premier logiciel fonctionne : saisie,
+> recherche BnF et Sudoc, validation et correction des notices, export, réglages.
+> Une version portable de test est construite automatiquement à chaque modification
+> (onglet *Actions* du dépôt, fichier `Notices-BCDI-portable.zip`).
 
 ## Étapes du projet
 
 1. **Moteur séparé de l'interface** (fait) : interrogation BnF et Sudoc, règles du manuel
    devenues des réglages, chantiers enregistrés (on reprend le travail le lendemain),
    export MémoNotices validé par la DTD et rapport CSV.
-2. Premier logiciel : saisie, recherche BnF et Sudoc, correction, export.
+2. **Premier logiciel** (fait) : saisie à la douchette ou par liste, recherche en arrière-plan
+   avec pause et reprise, liste des livres à voyants, notice corrigeable champ par champ
+   (la cote suit), saisie manuelle des livres introuvables, export, réglages du manuel.
 3. Comparaison des versions de notices (onglets par source, voyants vert/orange/rouge),
    ajout d'Open Library et de Google Books.
 4. Saisie des descripteurs avec autocomplétion Motbis.
@@ -36,7 +40,8 @@ pip install -r requirements.txt
 python -m pytest -q tests
 ```
 
-En attendant l'interface, le moteur s'utilise en ligne de commande :
+Lancer le logiciel : `python -m notices_bcdi` (ou double-clic sur `lancer_notices_bcdi.pyw`).
+Le moteur s'utilise aussi en ligne de commande :
 
 ```
 python -m notices_bcdi ajouter  mon_lot.chantier isbn.txt
@@ -55,6 +60,8 @@ Organisation du code :
 | `notices_bcdi/moteur/chantier.py` | Chantier enregistré dans un fichier SQLite |
 | `notices_bcdi/moteur/recherche.py` | Interrogation des catalogues pour tout un chantier, avec reprise |
 | `notices_bcdi/moteur/export.py` | Fichier MémoNotices (ISO-8859-1, DTD 2009) et rapport CSV |
+| `notices_bcdi/interface/` | Interface Qt : fenêtre, écrans Saisie, Validation, Export, Réglages |
+| `.github/workflows/windows.yml` | Tests, puis construction de la version portable Windows (PyInstaller) |
 
 Le test `tests/test_regression.py` vérifie que le moteur redonne, notice par notice, le
 fichier produit pour les 1 223 livres du premier lot catalogués d'après la BnF et le Sudoc.

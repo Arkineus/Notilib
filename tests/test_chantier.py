@@ -74,3 +74,12 @@ def test_versions_comparables():
     hints, sc = indices_series([isbn], {isbn: versions})
     par_v = notices_par_version(isbn, versions, hints, sc)
     assert 'BnF' in par_v and all(v['cote'] for v in par_v.values())
+
+
+def test_notice_saisie_a_la_main():
+    from notices_bcdi.moteur.assemblage import auteur
+    choix = {'9782723494274': {'corrections': {'title': 'D. Gray-Man. Vol. 07', 'cat': 'M', 'series': 'D. Gray-Man',
+                                               'auts': [auteur('Hoshino, Katsura')]}}}
+    notices, absents = assembler_lot(['9782723494274'], {}, choix=choix)
+    assert absents == [] and notices[0]['cote'] == 'M DGR' and notices[0]['src'] == 'Saisie manuelle'
+    assert valider(arbre_xml(notices)) == []

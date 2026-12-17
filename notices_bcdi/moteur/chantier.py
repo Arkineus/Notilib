@@ -194,6 +194,10 @@ class Chantier:
         with self._cx() as cx:
             cx.execute('UPDATE livre SET principale=? WHERE isbn=?', (source, isbn))
 
+    def principale(self, isbn):
+        r = self._cx().execute('SELECT principale FROM livre WHERE isbn=?', (isbn,)).fetchone()
+        return r[0] if r else None
+
     def corriger(self, isbn, champ, valeur):
         """Enregistre une valeur saisie à la main (None efface la correction)."""
         with self._cx() as cx:

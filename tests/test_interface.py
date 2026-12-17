@@ -1,0 +1,109 @@
+"""Essai de l'interface sans écran (Qt « offscreen ») : saisie, recherche, validation, export."""
+import os
+import sys
+
+import pytest
+
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+sys.path.insert(0, os.path.dirname(__file__))
+pytest.importorskip('PySide6')
+
+from PySide6.QtCore import QCoreApplication  # noqa: E402
+
+from notices_bcdi.moteur import recherche  # noqa: E402
+from test_regression import charger_reponses  # noqa: E402
+
+REP = charger_reponses()
+LOT = ['9782012009158', '9782070538515', '9782723494274', '9782070530397', '9782016288290']
+CAPTURES = os.environ.get('CAPTURES')
+
+
+@pytest.fixture
+def fenetre(qtbot, tmp_path, monkeypatch):
+    monkeypatch.setitem(recherche.SOURCES, 'BnF', lambda c, i: REP.get(i, {}).get('BnF', {'recs': []}))
+    monkeypatch.setitem(recherche.SOURCES, 'Sudoc', lambda c, i: REP.get(i, {}).get('Sudoc', {'recs': []}))
+    from PySide6.QtCore import QStandardPaths
+    QStandardPaths.setTestModeEnabled(True)
+    QCoreApplication.setOrganizationName('NoticesBCDI-tests')
+    from notices_bcdi.interface.fenetre import Fenetre
+    from notices_bcdi.moteur.chantier import Chantier
+    f = Fenetre()
+    qtbot.addWidget(f)
+    f.resize(1180, 780)
+    f.show()
+    ch = Chantier(str(tmp_path / 'CDI essai.chantier'))
+    ch.definir_meta('nom', 'CDI essai')
+    f._ouvrir_chantier(ch)
+    return f
+
+
+def capture(f, nom):
+    if CAPTURES:
+        os.makedirs(CAPTURES, exist_ok=True)
+        f.grab().save(os.path.join(CAPTURES, nom + '.png'))
+
+
+def test_parcours_complet(fenetre, qtbot, tmp_path, monkeypatch):
+    f = fenetre
+    s = f.saisie
+    s.scan.setText('978-2-01-200915-8')
+    s._scan()
+    s.liste.setPlainText('\n'.join(LOT[1:]) + '\npas un isbn')
+    s._ajouter_liste()
+    assert f.modele.chantier.compter()['total'] == 5
+    assert 'illisible' in s.retour.text()
+    capture(f, '1_saisie')
+    s._clic_chercher()
+    qtbot.waitUntil(lambda: not f.recherche.en_cours, timeout=10000)
+    assert not f.modele.chantier.isbns(recherche='a_faire')
+
+    f.nav.setCurrentRow(1)
+    v = f.validation
+    assert v.liste.count() == 5
+    # le manga D. Gray-Man n'est dans aucun catalogue : voyant rouge, saisie à la main
+    v.cherche.setText('9782723494274')
+    assert v.liste.count() == 1 and v.isbn == '9782723494274'
+    v.editeurs['title'].setText('D. Gray-Man. Vol. 07. Le destructeur du temps')
+    v.editeurs['cat'].setCurrentIndex(v.editeurs['cat'].findData('M'))
+    v._enregistrer('cat')
+    v.editeurs['coll'].setText('D. Gray-Man')
+    v.editeurs['auts'].setPlainText('Hoshino, Katsura (Auteur)')
+    v._tout_enregistrer()
+    v.editeurs['coll'].setText('D. Gray-Man')
+    n = f.modele.notice('9782723494274')
+    assert n['title'].startswith('D. Gray-Man') and n['cat'] == 'M' and n['cote'] == 'M DGR'
+    v.cherche.clear()
+    # première notice : correction de la catégorie, la cote suit
+    v.liste.setCurrentRow(0)
+    isbn = v.isbn
+    v.editeurs['cat'].setCurrentIndex(v.editeurs['cat'].findData('T'))
+    v._enregistrer('cat')
+    assert f.modele.notice(isbn)['cote'].startswith('T ')
+    assert v.libelles['cat'].font().bold()
+    capture(f, '2_validation')
+    for _ in range(5):
+        v.b_valider.click()
+    assert f.modele.chantier.compter()['validee'] >= 4
+
+    f.nav.setCurrentRow(2)
+    capture(f, '3_export')
+    sortie = str(tmp_path / 'notices.xml')
+    monkeypatch.setattr('notices_bcdi.interface.ecran_export.QFileDialog.getSaveFileName',
+                        lambda *a, **k: (sortie, ''))
+    f.export.r_toutes.setChecked(True)
+    f.export._exporter()
+    assert os.path.exists(sortie) and os.path.exists(sortie[:-4] + '_rapport.csv')
+    assert 'ne respecte pas' not in f.export.resultat.text()
+    with open(sortie, encoding='iso-8859-1') as fh:
+        xml = fh.read()
+    assert 'D. Gray-Man' in xml and xml.count('<NOTICE_GENERALE>') == 5
+
+    f.nav.setCurrentRow(3)
+    capture(f, '4_reglages')
+    f.reglages.prefixes['R'].setText('RO')
+    f.reglages._enregistrer_sans_message = True
+    monkeypatch.setattr('notices_bcdi.interface.ecran_reglages.QMessageBox.information', lambda *a, **k: None)
+    f.reglages._enregistrer()
+    assert any(f.modele.notice(i)['cote'].startswith('RO ') for i in LOT)
+    f.fermer()
+    capture(f, '0_accueil')

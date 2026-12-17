@@ -1,4 +1,4 @@
-"""Ligne de commande (en attendant l'interface, et pour les tests).
+"""Sans argument : ouvre le logiciel. Avec une commande : ligne de commande.
 
   python -m notices_bcdi ajouter  mon_lot.chantier isbn.txt
   python -m notices_bcdi chercher mon_lot.chantier
@@ -15,6 +15,10 @@ from .moteur.recherche import chercher
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv:
+        from .interface.app import main as interface
+        return interface()
     ap = argparse.ArgumentParser(prog='notices_bcdi', description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)

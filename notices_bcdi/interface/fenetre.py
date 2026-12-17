@@ -1,0 +1,270 @@
+"""Fenêtre principale : accueil (chantiers), puis navigation entre les quatre écrans."""
+from __future__ import annotations
+
+import os
+
+from PySide6.QtCore import QSettings, QSize, QStandardPaths, Qt
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+                               QMainWindow, QMessageBox, QPushButton, QStackedWidget, QVBoxLayout,
+                               QWidget)
+
+from .. import __version__
+from ..moteur.chantier import EXTENSION, Chantier
+from ..moteur.reglages import Reglages
+from .commun import Recherche, aide
+from .ecran_export import EcranExport
+from .ecran_reglages import EcranReglages
+from .ecran_saisie import EcranSaisie
+from .ecran_validation import EcranValidation
+from .modele import Modele
+
+NOM = 'Notices BCDI'
+SITE = 'https://github.com/Arkineus/notices-bcdi'
+
+
+def dossier_config():
+    d = QStandardPaths.writableLocation(QStandardPaths.AppConfigLocation)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def dossier_chantiers():
+    d = os.path.join(QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation), NOM)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+class Accueil(QWidget):
+    def __init__(self, fenetre):
+        super().__init__()
+        t = QLabel(NOM)
+        f = t.font(); f.setPointSize(f.pointSize() + 14); f.setBold(True); t.setFont(f)
+        sous = aide('Transformez une liste d\'ISBN en notices pour BCDI, d\'après la BnF et le Sudoc.')
+        b_nouveau = QPushButton('Nouveau chantier…')
+        b_nouveau.setMinimumHeight(40)
+        b_nouveau.clicked.connect(fenetre.nouveau)
+        b_ouvrir = QPushButton('Ouvrir un chantier…')
+        b_ouvrir.setMinimumHeight(40)
+        b_ouvrir.clicked.connect(fenetre.ouvrir)
+        self.recents = QListWidget()
+        self.recents.itemActivated.connect(lambda it: fenetre.ouvrir(it.data(Qt.UserRole)))
+        self.recents.setMaximumWidth(560)
+        col = QVBoxLayout()
+        col.addStretch()
+        col.addWidget(t); col.addWidget(sous); col.addSpacing(18)
+        h = QHBoxLayout(); h.addWidget(b_nouveau); h.addWidget(b_ouvrir); h.addStretch()
+        col.addLayout(h)
+        col.addSpacing(18)
+        self.l_recents = QLabel('Chantiers récents (double-clic pour reprendre)')
+        col.addWidget(self.l_recents)
+        col.addWidget(self.recents)
+        col.addStretch()
+        bloc = QWidget(); bloc.setLayout(col); bloc.setMaximumWidth(640)
+        lay = QHBoxLayout(self)
+        lay.addStretch(); lay.addWidget(bloc, 3); lay.addStretch()
+
+    def remplir(self, chemins):
+        self.recents.clear()
+        for c in chemins:
+            it = QListWidgetItem('%s   —   %s' % (os.path.splitext(os.path.basename(c))[0], os.path.dirname(c)))
+            it.setData(Qt.UserRole, c)
+            self.recents.addItem(it)
+        self.recents.setVisible(bool(chemins))
+        self.l_recents.setVisible(bool(chemins))
+
+
+class Fenetre(QMainWindow):
+    ECRANS = ['Saisie des ISBN', 'Validation des notices', 'Export vers BCDI', 'Réglages']
+
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle(NOM)
+        self.resize(QSize(1180, 780))
+        self.reglages_poste = os.path.join(dossier_config(), 'reglages.json')
+        self.modele = None
+        self.recherche = Recherche(self)
+
+        self.accueil = Accueil(self)
+        self.nav = QListWidget()
+        self.nav.setFixedWidth(200)
+        for e in self.ECRANS:
+            self.nav.addItem(QListWidgetItem(e))
+        self.nav.setStyleSheet('QListWidget { border: none; background: palette(alternate-base); font-size: 11pt; }'
+                               'QListWidget::item { padding: 10px; }')
+        self.saisie = EcranSaisie()
+        self.validation = EcranValidation()
+        self.export = EcranExport()
+        self.reglages = EcranReglages()
+        self.pile = QStackedWidget()
+        for w in (self.saisie, self.validation, self.export, self.reglages):
+            self.pile.addWidget(w)
+        self.nav.currentRowChanged.connect(self._aller)
+        travail = QWidget()
+        h = QHBoxLayout(travail); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(0)
+        h.addWidget(self.nav); h.addWidget(self.pile, 1)
+        self.racine = QStackedWidget()
+        self.racine.addWidget(self.accueil)
+        self.racine.addWidget(travail)
+        self.setCentralWidget(self.racine)
+
+        self.saisie.lancer_recherche.connect(self._lancer_recherche)
+        self.saisie.pause_recherche.connect(self.recherche.pause)
+        self.saisie.livres_changes.connect(self._livres_changes)
+        self.validation.etats_changes.connect(self._maj_statut)
+        self.reglages.reglages_changes.connect(self._reglages_changes)
+        self.recherche.progres.connect(self._progres)
+        self.recherche.fini.connect(self._recherche_finie)
+
+        self._menus()
+        self.accueil.remplir(self._recents())
+        self.statusBar()
+
+    # -------------------------------------------------------------- menus
+    def _menus(self):
+        m = self.menuBar().addMenu('&Fichier')
+        for lib, raccourci, action in (('&Nouveau chantier…', QKeySequence.New, self.nouveau),
+                                       ('&Ouvrir un chantier…', QKeySequence.Open, self.ouvrir),
+                                       ('&Fermer le chantier', QKeySequence.Close, self.fermer)):
+            a = QAction(lib, self); a.setShortcut(raccourci); a.triggered.connect(lambda _=False, f=action: f())
+            m.addAction(a)
+        m.addSeparator()
+        a = QAction('&Quitter', self); a.setShortcut(QKeySequence.Quit); a.triggered.connect(self.close)
+        m.addAction(a)
+        m = self.menuBar().addMenu('&Aide')
+        a = QAction('À &propos', self); a.triggered.connect(self._a_propos); m.addAction(a)
+
+    def _a_propos(self):
+        QMessageBox.about(self, 'À propos', (
+            '<b>%s</b> version %s<br><br>Logiciel libre (licence GNU GPL v3) pour les professeurs '
+            'documentalistes.<br>Notices issues de la BnF et du Sudoc, sous Licence ouverte Etalab.<br>'
+            '<a href="%s">%s</a>') % (NOM, __version__, SITE, SITE))
+
+    # -------------------------------------------------------------- chantiers
+    def _recents(self):
+        v = QSettings().value('recents', []) or []
+        if isinstance(v, str):
+            v = [v]
+        return [c for c in v if os.path.exists(c)][:8]
+
+    def _ajouter_recent(self, chemin):
+        r = [chemin] + [c for c in self._recents() if os.path.normcase(c) != os.path.normcase(chemin)]
+        QSettings().setValue('recents', r[:8])
+
+    def nouveau(self):
+        chemin, _ = QFileDialog.getSaveFileName(self, 'Nouveau chantier',
+                                                os.path.join(dossier_chantiers(), 'Mon chantier' + EXTENSION),
+                                                'Chantier (*%s)' % EXTENSION)
+        if not chemin:
+            return
+        if not chemin.endswith(EXTENSION):
+            chemin += EXTENSION
+        if os.path.exists(chemin):
+            QMessageBox.warning(self, 'Nouveau chantier', 'Ce chantier existe déjà : ouvrez-le plutôt.')
+            return
+        ch = Chantier(chemin)
+        ch.definir_meta('nom', os.path.splitext(os.path.basename(chemin))[0])
+        ch.figer_reglages(Reglages.charger(self.reglages_poste))
+        self._ouvrir_chantier(ch)
+
+    def ouvrir(self, chemin=None):
+        if not chemin:
+            chemin, _ = QFileDialog.getOpenFileName(self, 'Ouvrir un chantier', dossier_chantiers(),
+                                                    'Chantier (*%s)' % EXTENSION)
+        if not chemin:
+            return
+        try:
+            ch = Chantier(chemin)
+            ch.compter()
+        except Exception as e:
+            QMessageBox.warning(self, 'Ouvrir', 'Ce fichier n\'est pas un chantier lisible :\n%s' % e)
+            return
+        self._ouvrir_chantier(ch)
+
+    def _ouvrir_chantier(self, ch):
+        self.fermer()
+        rg = ch.reglages(Reglages.charger(self.reglages_poste))
+        self.modele = Modele(ch, rg)
+        self._ajouter_recent(ch.chemin)
+        self.setWindowTitle('%s — %s' % (ch.nom, NOM))
+        for e in (self.saisie, self.validation, self.export):
+            e.charger(self.modele)
+        self.reglages.afficher(rg)
+        self.racine.setCurrentIndex(1)
+        a_valider = self.modele.isbns and not ch.isbns(recherche='a_faire')
+        self.nav.setCurrentRow(1 if a_valider else 0)
+        self._maj_statut()
+
+    def fermer(self):
+        if self.modele is None:
+            return
+        self.validation._tout_enregistrer()
+        self.recherche.attendre()
+        self.modele.chantier.fermer()
+        self.modele = None
+        self.setWindowTitle(NOM)
+        self.statusBar().clearMessage()
+        self.accueil.remplir(self._recents())
+        self.racine.setCurrentIndex(0)
+
+    def closeEvent(self, e):
+        self.fermer()
+        super().closeEvent(e)
+
+    # -------------------------------------------------------------- navigation
+    def _aller(self, i):
+        if self.modele is None:
+            return
+        if self.pile.currentWidget() is self.validation:
+            self.validation._tout_enregistrer()
+        self.pile.setCurrentIndex(i)
+        if i == 1:
+            self.validation.remplir_liste()
+        elif i == 2:
+            self.export.rafraichir()
+
+    def _maj_statut(self):
+        if not self.modele:
+            return
+        c = self.modele.chantier.compter()
+        self.statusBar().showMessage('%s · %d livres · %d cherchés · %d validés' % (
+            self.modele.chantier.nom, c['total'], c['recherches_faites'], c['validee']))
+
+    def _livres_changes(self):
+        self._maj_statut()
+
+    # -------------------------------------------------------------- recherche
+    def _lancer_recherche(self):
+        self.saisie.recherche_demarree()
+        self.recherche.demarrer(self.modele.chantier)
+
+    def _progres(self, fait, total, isbn):
+        if not self.modele:
+            return
+        self.modele.ajouter_reponses(isbn)
+        self.saisie.recherche_progres(fait, total, isbn)
+        if self.pile.currentWidget() is self.validation:
+            self.validation._maj_ligne(isbn)
+        if fait % 10 == 0 or fait == total:
+            self._maj_statut()
+
+    def _recherche_finie(self, fait, erreur):
+        if not self.modele:
+            return
+        self.modele.rafraichir()   # indices de séries calculés sur tout le lot
+        self.saisie.recherche_finie(fait, erreur)
+        if self.pile.currentWidget() is self.validation:
+            self.validation.remplir_liste()
+        self._maj_statut()
+        if not erreur and not self.modele.chantier.isbns(recherche='a_faire'):
+            self.statusBar().showMessage('Recherche terminée : passez à la validation des notices.', 8000)
+
+    # -------------------------------------------------------------- réglages
+    def _reglages_changes(self, rg):
+        rg.enregistrer(self.reglages_poste)
+        if self.modele:
+            self.validation._tout_enregistrer()
+            self.modele.chantier.figer_reglages(rg)
+            self.modele.reglages = rg
+            self.modele.rafraichir()
+            self.validation.remplir_liste()
