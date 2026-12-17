@@ -21,7 +21,7 @@ from .modele import Modele
 
 NOM = 'Notilib'
 ACCROCHE = 'Des ISBN aux notices BCDI'
-SITE = 'https://github.com/Arkineus/notilib'
+SITE = 'https://github.com/Arkineus/Notilib'
 
 
 def dossier_config():
@@ -66,6 +66,9 @@ class Accueil(QWidget):
         col.addWidget(self.l_recents)
         col.addWidget(self.recents)
         col.addStretch()
+        pied = QLabel('Version %s · Sylvain Bérard, 2026 · Licence libre (GNU GPL v3)' % __version__)
+        pied.setObjectName('doux')
+        col.addWidget(pied)
         bloc = QWidget(); bloc.setLayout(col); bloc.setMaximumWidth(640)
         lay = QHBoxLayout(self)
         lay.addStretch(); lay.addWidget(bloc, 3); lay.addStretch()
@@ -85,7 +88,7 @@ class Fenetre(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(NOM)
+        self.setWindowTitle('%s %s' % (NOM, __version__))
         self.resize(QSize(1180, 780))
         self.reglages_poste = os.path.join(dossier_config(), 'reglages.json')
         self.modele = None
@@ -103,7 +106,7 @@ class Fenetre(QMainWindow):
         lb = QVBoxLayout(barre)
         lb.setContentsMargins(0, 22, 0, 16)
         n = QLabel(NOM); n.setObjectName('nomAppli')
-        a = QLabel(ACCROCHE); a.setObjectName('sousTitreAppli')
+        a = QLabel('%s\nversion %s' % (ACCROCHE, __version__)); a.setObjectName('sousTitreAppli')
         for w in (n, a):
             w.setContentsMargins(22, 0, 16, 0)
         lb.addWidget(n); lb.addWidget(a)
@@ -159,9 +162,9 @@ class Fenetre(QMainWindow):
 
     def _a_propos(self):
         QMessageBox.about(self, 'À propos', (
-            '<b>%s</b> version %s<br><br>Logiciel libre (licence GNU GPL v3) pour les professeurs '
-            'documentalistes.<br>Notices issues de la BnF et du Sudoc (Licence ouverte Etalab), '
-            'd\'Open Library et de Google Books.<br>'
+            '<b>%s</b> version %s<br><br>Sylvain Bérard, 2026. Licence libre (GNU GPL v3).<br><br>'
+            'Logiciel pour les professeurs documentalistes.<br>Notices issues de la BnF et du Sudoc '
+            '(Licence ouverte Etalab), d\'Open Library et de Google Books.<br>'
             '<a href="%s">%s</a>') % (NOM, __version__, SITE, SITE))
 
     # -------------------------------------------------------------- chantiers
@@ -210,7 +213,7 @@ class Fenetre(QMainWindow):
         rg = ch.reglages(Reglages.charger(self.reglages_poste))
         self.modele = Modele(ch, rg)
         self._ajouter_recent(ch.chemin)
-        self.setWindowTitle('%s — %s' % (ch.nom, NOM))
+        self.setWindowTitle('%s — %s %s' % (ch.nom, NOM, __version__))
         for e in (self.saisie, self.validation, self.export):
             e.charger(self.modele)
         self.reglages.afficher(rg)
@@ -226,7 +229,7 @@ class Fenetre(QMainWindow):
         self.recherche.attendre()
         self.modele.chantier.fermer()
         self.modele = None
-        self.setWindowTitle(NOM)
+        self.setWindowTitle('%s %s' % (NOM, __version__))
         self.statusBar().clearMessage()
         self.accueil.remplir(self._recents())
         self.racine.setCurrentIndex(0)

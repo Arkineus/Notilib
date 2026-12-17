@@ -29,10 +29,13 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt pyinstaller
+      - name: Numéro de version
+        run: python outils/version_windows.py
       - name: Construire la version portable
         run: >
           pyinstaller --noconfirm --windowed --name "Notilib"
           --icon notilib/donnees/notilib.ico
+          --version-file version_windows.txt
           --add-data "notilib/donnees;notilib/donnees"
           lancer_notilib.pyw
       - name: Préparer le dossier
@@ -40,18 +43,19 @@ jobs:
         run: |
           Copy-Item LICENSE "dist/Notilib/LICENSE.txt"
           Copy-Item docs/LISEZMOI_utilisateur.txt "dist/Notilib/LISEZMOI.txt"
+          Rename-Item "dist/Notilib" "Notilib-$env:VERSION"
       # GitHub zippe lui-même les fichiers des « Actions » : on envoie le dossier tel quel,
       # pour qu'un seul dézippage donne le dossier Notilib.
       - uses: actions/upload-artifact@v4
         with:
-          name: Notilib-portable
+          name: Notilib-${{ env.VERSION }}-portable
           path: dist/
       - name: Zip pour la page des versions (étiquette v*)
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
-        run: Compress-Archive -Path "dist/Notilib" -DestinationPath "Notilib-portable.zip"
+        run: Compress-Archive -Path "dist/Notilib-$env:VERSION" -DestinationPath "Notilib-$env:VERSION-portable.zip"
       - name: Publier la version (étiquette v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: Notilib-portable.zip
+          files: Notilib-${{ env.VERSION }}-portable.zip

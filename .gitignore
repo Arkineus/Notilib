@@ -7,3 +7,4 @@ __pycache__/
 sortie/
 dist/
 build/
+version_windows.txt

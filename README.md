@@ -22,7 +22,7 @@ liste d'ISBN (scannés à la douchette, collés ou lus dans un fichier) en notic
 > **État : en développement (version 0.1).** Le premier logiciel fonctionne : saisie,
 > recherche BnF, Sudoc, Open Library et Google Books, validation et correction des notices, export, réglages.
 > Une version portable de test est construite automatiquement à chaque modification
-> (onglet *Actions* du dépôt, fichier `Notilib-portable.zip`).
+> (onglet *Actions* du dépôt, fichier `Notilib-0.1-portable`).
 
 ## Étapes du projet
 
