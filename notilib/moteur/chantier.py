@@ -239,6 +239,12 @@ class Chantier:
         with self._cx() as cx:
             cx.execute('UPDATE livre SET validation=? WHERE isbn=?', (etat, isbn))
 
+    def valider_plusieurs(self, isbns, etat='validee'):
+        """Change l'état de validation de plusieurs livres d'un coup."""
+        assert etat in ETATS_VALIDATION
+        with self._cx() as cx:
+            cx.executemany('UPDATE livre SET validation=? WHERE isbn=?', [(etat, i) for i in isbns])
+
     def etat(self, isbn):
         r = self._cx().execute('SELECT validation FROM livre WHERE isbn=?', (isbn,)).fetchone()
         return r[0] if r else None

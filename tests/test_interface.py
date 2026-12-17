@@ -104,9 +104,20 @@ def test_parcours_complet(fenetre, qtbot, tmp_path, monkeypatch):
     v.source.setCurrentIndex(v.source.findData('Notilib'))
     v._source_choisie(0)
     capture(f, '2_validation')
-    for _ in range(5):
-        v.b_valider.click()
-    assert f.modele.chantier.compter()['validee'] >= 4
+    # validation groupée : d'abord les livres sans remarque, puis une sélection
+    verts = v.livres_pour('verts')
+    v._valider_groupe('verts', confirmer=False)
+    assert f.modele.chantier.compter()['validee'] == len(verts)
+    v.filtre.setCurrentIndex(0)
+    v.liste.selectAll()
+    v._valider_groupe('selection', 'a_valider', confirmer=False)
+    assert f.modele.chantier.compter()['validee'] == 0
+    v._valider_groupe('complets', confirmer=False)
+    assert f.modele.chantier.compter()['validee'] == sum(
+        1 for i in LOT if f.modele.voyant(i) == 'validee')
+    v.liste.selectAll()
+    v._valider_groupe('selection', confirmer=False)
+    assert f.modele.chantier.compter()['validee'] == 5
 
     f.nav.setCurrentRow(2)
     capture(f, '3_export')

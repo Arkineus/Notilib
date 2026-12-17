@@ -13,9 +13,10 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-                               QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton, QScrollArea,
-                               QSplitter, QTabWidget, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
+                               QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit,
+                               QPushButton, QScrollArea, QSplitter, QTabWidget, QToolButton, QVBoxLayout,
+                               QWidget)
 
 from ..moteur.reglages import CATEGORIES, LIBELLES
 from . import modele as M
@@ -119,10 +120,32 @@ class EcranValidation(QWidget):
         self.liste = QListWidget()
         self.liste.setObjectName('livres')
         self.liste.setUniformItemSizes(True)
+        self.liste.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.liste.setToolTip('Ctrl+clic ou Maj+clic pour sélectionner plusieurs livres')
         self.liste.currentItemChanged.connect(self._choisi)
+        self.liste.itemSelectionChanged.connect(self._maj_groupe)
+        # validation de plusieurs livres d'un coup
+        self.b_groupe = QToolButton()
+        self.b_groupe.setText('Valider plusieurs livres')
+        self.b_groupe.setPopupMode(QToolButton.InstantPopup)
+        self.b_groupe.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        self.b_groupe.setSizePolicy(self.filtre.sizePolicy())
+        menu = QMenu(self.b_groupe)
+        self.a_selection = menu.addAction('Valider les livres sélectionnés',
+                                          lambda: self._valider_groupe('selection'))
+        self.a_affiches = menu.addAction('Valider tous les livres de la liste affichée',
+                                         lambda: self._valider_groupe('affiches'))
+        menu.addSeparator()
+        menu.addAction('Valider les livres sans remarque (vert)', lambda: self._valider_groupe('verts'))
+        menu.addAction('Valider tout sauf les incomplets (vert et orange)',
+                       lambda: self._valider_groupe('complets'))
+        menu.addSeparator()
+        menu.addAction('Remettre la sélection à valider', lambda: self._valider_groupe('selection', 'a_valider'))
+        self.b_groupe.setMenu(menu)
         gauche = QWidget()
         lg = QVBoxLayout(gauche); lg.setContentsMargins(0, 0, 0, 0)
         lg.addWidget(self.filtre); lg.addWidget(self.cherche); lg.addWidget(self.liste, 1)
+        lg.addWidget(self.b_groupe)
 
         # --- en-tête de la notice
         self.entete = QLabel()
@@ -318,6 +341,55 @@ class EcranValidation(QWidget):
                 v = self.modele.voyant(isbn)
                 it.setIcon(pastille(v)); it.setText(self._texte_ligne(isbn)); it.setToolTip(LEGENDE[v])
                 return
+
+    # -------------------------------------------------------------- validation groupée
+    def _isbns_liste(self, seulement_selection=False):
+        items = self.liste.selectedItems() if seulement_selection else \
+            [self.liste.item(r) for r in range(self.liste.count())]
+        return [it.data(Qt.UserRole) for it in items]
+
+    def _maj_groupe(self):
+        n = len(self.liste.selectedItems())
+        self.a_selection.setText('Valider les livres sélectionnés (%d)' % n)
+        self.a_selection.setEnabled(n > 0)
+
+    def livres_pour(self, quoi):
+        """ISBN concernés par une validation groupée, sans ceux déjà validés."""
+        m = self.modele
+        if quoi == 'selection':
+            isbns = self._isbns_liste(True)
+        elif quoi == 'affiches':
+            isbns = self._isbns_liste()
+        else:
+            voulus = {M.VERT} if quoi == 'verts' else {M.VERT, M.ORANGE}
+            isbns = [i for i in m.isbns if m.voyant(i) in voulus]
+        return [i for i in isbns if m.chantier.etat(i) != 'validee']
+
+    def _valider_groupe(self, quoi, etat='validee', confirmer=True):
+        if not self.modele:
+            return
+        self._tout_enregistrer()
+        if etat == 'validee':
+            isbns = self.livres_pour(quoi)
+        else:
+            isbns = [i for i in self._isbns_liste(True) if self.modele.chantier.etat(i) != 'a_valider']
+        if not isbns:
+            QMessageBox.information(self, 'Validation', 'Aucun livre à changer.') if confirmer else None
+            return
+        if etat == 'validee':
+            rouges = sum(1 for i in isbns if self.modele.voyant(i) == M.ROUGE)
+            question = 'Valider %d livre%s ?' % (len(isbns), 's' if len(isbns) > 1 else '')
+            if rouges:
+                question += ('\n\nAttention : %d d\'entre eux %s incomplet%s ou introuvable%s (voyant rouge).'
+                             % (rouges, 'est' if rouges == 1 else 'sont', '' if rouges == 1 else 's',
+                                '' if rouges == 1 else 's'))
+        else:
+            question = 'Remettre %d livre%s à valider ?' % (len(isbns), 's' if len(isbns) > 1 else '')
+        if confirmer and QMessageBox.question(self, 'Validation', question) != QMessageBox.Yes:
+            return
+        self.modele.chantier.valider_plusieurs(isbns, etat)
+        self.remplir_liste()
+        self.etats_changes.emit()
 
     def _choisi(self, item, _avant=None):
         self._tout_enregistrer()
