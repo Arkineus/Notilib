@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QListWidget, QL
 from .. import __version__
 from ..moteur.chantier import EXTENSION, Chantier
 from ..moteur.reglages import Reglages
-from .commun import Recherche, aide
+from .commun import Recherche, aide, principal
 from .ecran_export import EcranExport
 from .ecran_reglages import EcranReglages
 from .ecran_saisie import EcranSaisie
@@ -20,6 +20,7 @@ from .ecran_validation import EcranValidation
 from .modele import Modele
 
 NOM = 'Notices BCDI'
+ACCROCHE = 'Des ISBN aux notices BCDI'
 SITE = 'https://github.com/Arkineus/notices-bcdi'
 
 
@@ -38,16 +39,21 @@ def dossier_chantiers():
 class Accueil(QWidget):
     def __init__(self, fenetre):
         super().__init__()
+        self.setObjectName('ecran')
         t = QLabel(NOM)
-        f = t.font(); f.setPointSize(f.pointSize() + 14); f.setBold(True); t.setFont(f)
-        sous = aide('Transformez une liste d\'ISBN en notices pour BCDI, d\'après la BnF et le Sudoc.')
-        b_nouveau = QPushButton('Nouveau chantier…')
-        b_nouveau.setMinimumHeight(40)
+        t.setStyleSheet('font-size: 30pt; font-weight: 800; color: #18233d;')
+        sous = QLabel('Transformez une liste d\'ISBN en notices pour BCDI, d\'après les catalogues '
+                      'de la BnF et du Sudoc, en suivant le manuel de cotation de votre CDI.')
+        sous.setWordWrap(True)
+        sous.setStyleSheet('font-size: 12pt; color: #5f6b7a;')
+        b_nouveau = principal(QPushButton('Nouveau chantier'), grand=True)
+        b_nouveau.setMinimumWidth(200)
         b_nouveau.clicked.connect(fenetre.nouveau)
         b_ouvrir = QPushButton('Ouvrir un chantier…')
-        b_ouvrir.setMinimumHeight(40)
+        b_ouvrir.setMinimumHeight(44)
         b_ouvrir.clicked.connect(fenetre.ouvrir)
         self.recents = QListWidget()
+        self.recents.setObjectName('recents')
         self.recents.itemActivated.connect(lambda it: fenetre.ouvrir(it.data(Qt.UserRole)))
         self.recents.setMaximumWidth(560)
         col = QVBoxLayout()
@@ -56,7 +62,7 @@ class Accueil(QWidget):
         h = QHBoxLayout(); h.addWidget(b_nouveau); h.addWidget(b_ouvrir); h.addStretch()
         col.addLayout(h)
         col.addSpacing(18)
-        self.l_recents = QLabel('Chantiers récents (double-clic pour reprendre)')
+        self.l_recents = QLabel('<b>Reprendre un chantier</b> <span style="color:#5f6b7a">(double-clic)</span>')
         col.addWidget(self.l_recents)
         col.addWidget(self.recents)
         col.addStretch()
@@ -67,7 +73,7 @@ class Accueil(QWidget):
     def remplir(self, chemins):
         self.recents.clear()
         for c in chemins:
-            it = QListWidgetItem('%s   —   %s' % (os.path.splitext(os.path.basename(c))[0], os.path.dirname(c)))
+            it = QListWidgetItem('%s\n%s' % (os.path.splitext(os.path.basename(c))[0], os.path.dirname(c)))
             it.setData(Qt.UserRole, c)
             self.recents.addItem(it)
         self.recents.setVisible(bool(chemins))
@@ -87,11 +93,27 @@ class Fenetre(QMainWindow):
 
         self.accueil = Accueil(self)
         self.nav = QListWidget()
-        self.nav.setFixedWidth(200)
-        for e in self.ECRANS:
-            self.nav.addItem(QListWidgetItem(e))
-        self.nav.setStyleSheet('QListWidget { border: none; background: palette(alternate-base); font-size: 11pt; }'
-                               'QListWidget::item { padding: 10px; }')
+        self.nav.setObjectName('nav')
+        for i, e in enumerate(self.ECRANS):
+            self.nav.addItem(QListWidgetItem(('%d   %s' % (i + 1, e)) if i < 3 else '⚙   ' + e))
+        barre = QWidget()
+        barre.setObjectName('barreLaterale')
+        barre.setAttribute(Qt.WA_StyledBackground, True)
+        barre.setFixedWidth(240)
+        lb = QVBoxLayout(barre)
+        lb.setContentsMargins(0, 22, 0, 16)
+        n = QLabel(NOM); n.setObjectName('nomAppli')
+        a = QLabel(ACCROCHE); a.setObjectName('sousTitreAppli')
+        for w in (n, a):
+            w.setContentsMargins(22, 0, 16, 0)
+        lb.addWidget(n); lb.addWidget(a)
+        lb.addSpacing(22)
+        lb.addWidget(self.nav, 1)
+        self.l_chantier = QLabel(); self.l_chantier.setObjectName('nomChantier')
+        self.l_compteurs = QLabel(); self.l_compteurs.setObjectName('compteurs')
+        for w in (self.l_chantier, self.l_compteurs):
+            w.setContentsMargins(22, 0, 16, 0); w.setWordWrap(True)
+            lb.addWidget(w)
         self.saisie = EcranSaisie()
         self.validation = EcranValidation()
         self.export = EcranExport()
@@ -102,7 +124,7 @@ class Fenetre(QMainWindow):
         self.nav.currentRowChanged.connect(self._aller)
         travail = QWidget()
         h = QHBoxLayout(travail); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(0)
-        h.addWidget(self.nav); h.addWidget(self.pile, 1)
+        h.addWidget(barre); h.addWidget(self.pile, 1)
         self.racine = QStackedWidget()
         self.racine.addWidget(self.accueil)
         self.racine.addWidget(travail)
@@ -227,8 +249,9 @@ class Fenetre(QMainWindow):
         if not self.modele:
             return
         c = self.modele.chantier.compter()
-        self.statusBar().showMessage('%s · %d livres · %d cherchés · %d validés' % (
-            self.modele.chantier.nom, c['total'], c['recherches_faites'], c['validee']))
+        self.l_chantier.setText('Chantier : ' + self.modele.chantier.nom)
+        self.l_compteurs.setText('%d livres · %d cherchés · %d validés' % (
+            c['total'], c['recherches_faites'], c['validee']))
 
     def _livres_changes(self):
         self._maj_statut()

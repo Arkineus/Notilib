@@ -10,7 +10,7 @@ from PySide6.QtCore import Qt
 
 from ..moteur.regles import calculer_cote, dewey2
 from ..moteur.reglages import AUTEUR, CATEGORIES, LIBELLES, SERIE, TITRE, Reglages
-from .commun import aide, titre_ecran
+from .commun import aide, principal, titre_ecran
 
 ORIGINES = [(AUTEUR, 'Nom de l\'auteur'), (TITRE, 'Titre'), (SERIE, 'Nom de la série, sinon titre')]
 EXEMPLE = {'auteur': 'Pullman', 'titre': 'Les royaumes du Nord', 'serie': 'À la croisée des mondes',
@@ -22,6 +22,7 @@ class EcranReglages(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setObjectName('ecran')
         self.table = QTableWidget(len(CATEGORIES), 3)
         self.table.setHorizontalHeaderLabels(['Catégorie', 'Début de la cote', 'Lettres prises dans'])
         self.table.verticalHeader().setVisible(False)
@@ -56,11 +57,15 @@ class EcranReglages(QWidget):
         self.ordre.addItem('Sudoc, puis BnF', ['Sudoc', 'BnF'])
         for w in (self.nb_lettres, self.decimales, self.chiffres):
             w.valueChanged.connect(self._exemple)
+            w.setButtonSymbols(QSpinBox.NoButtons)
+            w.setMaximumWidth(90)
+        for w in (self.marque, self.orientation, self.mot_tome, self.mot_manga):
+            w.setMaximumWidth(160)
         for w in (self.marque, self.mot_tome, self.mot_manga):
             w.textChanged.connect(self._exemple)
         self.vo.toggled.connect(self._exemple)
         self.apercu = QLabel()
-        self.apercu.setStyleSheet('background: palette(alternate-base); padding: 6px; border-radius: 6px;')
+        self.apercu.setStyleSheet('background: #e8efff; padding: 10px; border-radius: 10px;')
 
         g_cote = QGroupBox('Cotes')
         f = QFormLayout(g_cote)
@@ -80,7 +85,7 @@ class EcranReglages(QWidget):
         f3.addRow('Notice de départ', self.ordre)
 
         b_enr = QPushButton('Enregistrer les réglages')
-        b_enr.setDefault(True)
+        principal(b_enr)
         b_enr.clicked.connect(self._enregistrer)
         b_defaut = QPushButton('Revenir au manuel par défaut')
         b_defaut.clicked.connect(lambda: self.afficher(Reglages()))
@@ -95,6 +100,8 @@ class EcranReglages(QWidget):
         defil.setFrameShape(QFrame.NoFrame)
         h = QHBoxLayout(); h.addWidget(b_defaut); h.addStretch(); h.addWidget(b_enr)
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(24, 18, 24, 18)
+        lay.setSpacing(12)
         lay.addWidget(titre_ecran('Réglages du manuel de cotation'))
         lay.addWidget(defil, 1)
         lay.addLayout(h)

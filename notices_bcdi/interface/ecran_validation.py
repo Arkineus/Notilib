@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QComboBox, QFormLayout, QFrame, QHBoxLayout, QLab
 
 from ..moteur.reglages import CATEGORIES, LIBELLES
 from . import modele as M
-from .commun import LEGENDE, pastille, titre_ecran
+from .commun import LEGENDE, carte, pastille, principal, titre_ecran
 
 FILTRES = [('Tous les livres', None), ('À traiter (orange et rouge)', {M.ORANGE, M.ROUGE}),
            ('Points à vérifier (orange)', {M.ORANGE}), ('Incomplets ou introuvables (rouge)', {M.ROUGE}),
@@ -35,6 +35,7 @@ class EcranValidation(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setObjectName('ecran')
         self.modele = None
         self.isbn = None
         self._chargement = False
@@ -50,29 +51,31 @@ class EcranValidation(QWidget):
         self.cherche.setClearButtonEnabled(True)
         self.cherche.textChanged.connect(self.remplir_liste)
         self.liste = QListWidget()
+        self.liste.setObjectName('livres')
         self.liste.setUniformItemSizes(True)
         self.liste.currentItemChanged.connect(self._choisi)
-        self.legende = QLabel()
-        self.legende.setWordWrap(True)
         gauche = QWidget()
         lg = QVBoxLayout(gauche); lg.setContentsMargins(0, 0, 0, 0)
-        lg.addWidget(self.filtre); lg.addWidget(self.cherche); lg.addWidget(self.liste, 1); lg.addWidget(self.legende)
+        lg.addWidget(self.filtre); lg.addWidget(self.cherche); lg.addWidget(self.liste, 1)
 
         # --- notice
         self.entete = QLabel()
         self.entete.setWordWrap(True)
         self.entete.setTextFormat(Qt.RichText)
         self.entete.setOpenExternalLinks(True)
+        self.entete.setObjectName('enteteNotice')
         self.source = QComboBox()
         self.source.activated.connect(self._source_choisie)
         self.remarques = QLabel()
         self.remarques.setWordWrap(True)
-        self.remarques.setStyleSheet('background:#fff4e0; color:#5d4000; border:1px solid #f0c27a;'
-                                     'border-radius:6px; padding:6px;')
+        self.remarques.setObjectName('remarques')
         self.editeurs = {}
         self.libelles = {}
         form = QFormLayout()
         form.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
+        form.setVerticalSpacing(8)
+        form.setHorizontalSpacing(14)
+        form.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
         for cle, lib, typ in M.CHAMPS:
             if typ == 'categorie':
                 w = QComboBox()
@@ -107,7 +110,7 @@ class EcranValidation(QWidget):
 
         self.b_valider = QPushButton('Valider et passer au suivant')
         self.b_valider.setToolTip('Ctrl+Entrée')
-        self.b_valider.setDefault(True)
+        principal(self.b_valider)
         self.b_valider.clicked.connect(lambda: self._marquer('validee'))
         self.b_revoir = QPushButton('À revoir plus tard')
         self.b_revoir.clicked.connect(lambda: self._marquer('a_revoir'))
@@ -120,11 +123,12 @@ class EcranValidation(QWidget):
 
         interieur = QWidget()
         li = QVBoxLayout(interieur)
-        li.addWidget(self.entete)
+        li.setContentsMargins(0, 0, 6, 0)
+        li.setSpacing(10)
         h = QHBoxLayout(); h.addWidget(QLabel('Notice de départ :')); h.addWidget(self.source); h.addStretch()
-        li.addLayout(h)
+        li.addWidget(carte(self.entete, h))
         li.addWidget(self.remarques)
-        li.addLayout(form)
+        li.addWidget(carte(form))
         li.addStretch()
         defil = QScrollArea(); defil.setWidgetResizable(True); defil.setWidget(interieur)
         defil.setFrameShape(QFrame.NoFrame)
@@ -140,8 +144,10 @@ class EcranValidation(QWidget):
         sp = QSplitter()
         sp.addWidget(gauche); sp.addWidget(self.droite)
         sp.setStretchFactor(1, 2)
-        sp.setSizes([340, 700])
+        sp.setSizes([400, 700])
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(24, 18, 24, 18)
+        lay.setSpacing(12)
         lay.addWidget(titre_ecran('Validation des notices'))
         lay.addWidget(sp, 1)
         lay.addWidget(self.vide)
@@ -184,10 +190,10 @@ class EcranValidation(QWidget):
             if isbn == garde:
                 actuel = it
         self.liste.blockSignals(False)
-        self.legende.setText('<br>'.join('<span style="color:%s">●</span> %s : %d' % (
-            {'vert': '#2e7d32', 'orange': '#ef8a00', 'rouge': '#c62828', 'validee': '#1565c0',
-             'a_revoir': '#7b1fa2'}[v], LEGENDE[v], compte.get(v, 0))
-            for v in (M.VERT, M.ORANGE, M.ROUGE, M.A_REVOIR, M.VALIDE) if compte.get(v)))
+        # nombre de livres dans chaque filtre, affiché dans la liste déroulante
+        for i, (lib, voyants) in enumerate(FILTRES):
+            nb = len(self.modele.isbns) if voyants is None else sum(compte.get(v, 0) for v in voyants)
+            self.filtre.setItemText(i, '%s — %d' % (lib, nb))
         vide = not self.modele.isbns
         self.vide.setVisible(vide)
         self.droite.setEnabled(not vide)
@@ -228,7 +234,8 @@ class EcranValidation(QWidget):
         liens = ['<a href="https://catalogue.bnf.fr/ark:/12148/%s">notice BnF</a>' % n['ark']] if n.get('ark') else []
         liens += ['<a href="%s">notice Sudoc</a>' % l for l in n.get('liens', [])]
         via = ' (trouvée par son ISBN-10 %s)' % n['via'] if n.get('via') else ''
-        self.entete.setText('<b style="font-size:13pt">%s</b><br>ISBN %s · source : %s%s %s' % (
+        self.entete.setText('<div style="font-size:14pt; font-weight:700">%s</div>'
+                            '<div style="color:#5f6b7a">ISBN %s · source : %s%s · %s</div>' % (
             _html(n['title'] or 'Livre introuvable : saisissez la notice à la main'), isbn,
             n.get('src', ''), via, ' · '.join(liens)))
         sources = self.modele.sources_disponibles(isbn)

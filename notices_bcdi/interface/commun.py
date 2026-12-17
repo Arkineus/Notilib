@@ -41,17 +41,34 @@ def pastille(voyant, taille=12):
 
 def titre_ecran(texte):
     l = QLabel(texte)
-    f = l.font()
-    f.setPointSize(f.pointSize() + 5)
-    f.setBold(True)
-    l.setFont(f)
+    l.setObjectName('titreEcran')
     return l
+
+
+def principal(bouton, grand=False):
+    """Bouton mis en avant (couleur d'accent)."""
+    bouton.setProperty('role', 'principal')
+    if grand:
+        bouton.setMinimumHeight(44)
+    return bouton
+
+
+def carte(*widgets, marges=14):
+    """Encadré blanc aux coins arrondis contenant les widgets ou layouts donnés."""
+    from PySide6.QtWidgets import QVBoxLayout, QLayout
+    f = QFrame()
+    f.setObjectName('carte')
+    lay = QVBoxLayout(f)
+    lay.setContentsMargins(marges, marges, marges, marges)
+    for w in widgets:
+        lay.addLayout(w) if isinstance(w, QLayout) else lay.addWidget(w)
+    return f
 
 
 def aide(texte):
     l = QLabel(texte)
     l.setWordWrap(True)
-    l.setStyleSheet('color: #5f6368;')
+    l.setObjectName('aide')
     return l
 
 

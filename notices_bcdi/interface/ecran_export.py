@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QFileDialog, QGroupBox, QHBoxLayout, QLabel, QMes
                                QRadioButton, QVBoxLayout, QWidget)
 
 from ..moteur.export import ecrire_rapport, ecrire_xml
-from .commun import aide, titre_ecran
+from .commun import aide, principal, titre_ecran
 
 IMPORT_BCDI = """<ol>
 <li>Faites une sauvegarde de la base BCDI (ou importez d'abord dans une base de test).</li>
@@ -25,6 +25,7 @@ dont l'indice Dewey reste à saisir.</li>
 class EcranExport(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setObjectName('ecran')
         self.modele = None
         self.bilan = QLabel()
         self.bilan.setWordWrap(True)
@@ -32,7 +33,8 @@ class EcranExport(QWidget):
         self.r_validees = QRadioButton('Seulement les notices validées')
         self.r_validees.setChecked(True)
         self.b_export = QPushButton('Exporter…')
-        self.b_export.setDefault(True)
+        principal(self.b_export, grand=True)
+        self.b_export.setText('Exporter le fichier pour BCDI…')
         self.b_export.clicked.connect(self._exporter)
         self.resultat = QLabel()
         self.resultat.setWordWrap(True)
@@ -51,6 +53,8 @@ class EcranExport(QWidget):
         li.addWidget(t)
 
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(24, 18, 24, 18)
+        lay.setSpacing(12)
         lay.addWidget(titre_ecran('Export vers BCDI'))
         lay.addWidget(self.bilan)
         lay.addWidget(g)

@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileDialog, QHB
                                QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
                                QGroupBox)
 
-from .commun import aide, titre_ecran
+from .commun import aide, principal, titre_ecran
 
 
 class EcranSaisie(QWidget):
@@ -19,13 +19,14 @@ class EcranSaisie(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setObjectName('ecran')
         self.modele = None
         self._debut = None
 
         self.scan = QLineEdit()
         self.scan.setPlaceholderText('Scannez le code-barres ou tapez un ISBN, puis Entrée')
         self.scan.returnPressed.connect(self._scan)
-        f = self.scan.font(); f.setPointSize(f.pointSize() + 3); self.scan.setFont(f)
+        self.scan.setObjectName('scan')
 
         self.liste = QPlainTextEdit()
         self.liste.setPlaceholderText('…ou collez ici une liste (un ISBN par ligne)')
@@ -51,7 +52,8 @@ class EcranSaisie(QWidget):
 
         # Recherche
         self.b_chercher = QPushButton('Chercher les notices')
-        self.b_chercher.setDefault(True)
+        principal(self.b_chercher, grand=True)
+        self.b_chercher.setMinimumWidth(200)
         self.b_chercher.clicked.connect(self._clic_chercher)
         self.barre = QProgressBar()
         self.barre.setTextVisible(True)
@@ -75,6 +77,8 @@ class EcranSaisie(QWidget):
         lr.addWidget(self.etat)
 
         lay = QVBoxLayout(self)
+        lay.setContentsMargins(24, 18, 24, 18)
+        lay.setSpacing(12)
         lay.addWidget(titre_ecran('Saisie des ISBN'))
         lay.addWidget(g_saisie)
         lay.addWidget(g_rech)

@@ -27,6 +27,9 @@ def fenetre(qtbot, tmp_path, monkeypatch):
     QCoreApplication.setOrganizationName('NoticesBCDI-tests')
     from notices_bcdi.interface.fenetre import Fenetre
     from notices_bcdi.moteur.chantier import Chantier
+    from PySide6.QtWidgets import QApplication
+    from notices_bcdi.interface import theme
+    theme.appliquer(QApplication.instance())
     f = Fenetre()
     qtbot.addWidget(f)
     f.resize(1180, 780)
@@ -39,6 +42,8 @@ def fenetre(qtbot, tmp_path, monkeypatch):
 
 def capture(f, nom):
     if CAPTURES:
+        from PySide6.QtWidgets import QApplication
+        QApplication.processEvents()
         os.makedirs(CAPTURES, exist_ok=True)
         f.grab().save(os.path.join(CAPTURES, nom + '.png'))
 
