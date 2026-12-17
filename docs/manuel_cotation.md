@@ -2,7 +2,7 @@
 
 Ce fichier résume le manuel de cotation fourni par le CDI et les choix de mise en œuvre
 qui ont été validés lors d'un premier catalogage de 1 234 livres. Ce sont les réglages
-par défaut du logiciel (`notices_bcdi/moteur/reglages.py`) ; chaque CDI peut les modifier.
+par défaut du logiciel (`notilib/moteur/reglages.py`) ; chaque CDI peut les modifier.
 
 ## Catégories et cotes
 

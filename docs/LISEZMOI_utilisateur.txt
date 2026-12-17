@@ -1,18 +1,19 @@
-NOTICES BCDI - version portable pour Windows 10 et 11
-======================================================
+NOTILIB - version portable pour Windows 10 et 11
+================================================
 
 Installation : aucune. Dézippez le dossier où vous voulez (Documents, clé USB...),
-puis double-cliquez sur « Notices BCDI.exe ».
+puis double-cliquez sur « Notilib.exe ».
 
 Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » :
 le logiciel n'est pas signé (la signature est payante). Cliquez sur
 « Informations complémentaires », puis sur « Exécuter quand même ».
 
-Le logiciel a besoin d'internet pour interroger la BnF (catalogue.bnf.fr) et le
-Sudoc (www.sudoc.fr). Si l'établissement filtre internet, ces deux adresses doivent
-être autorisées.
+Le logiciel a besoin d'internet pour interroger la BnF (catalogue.bnf.fr), le
+Sudoc (www.sudoc.fr), Open Library (openlibrary.org) et Google Books
+(www.googleapis.com). Si l'établissement filtre internet, ces adresses doivent être
+autorisées (les deux dernières sont facultatives : voir Réglages).
 
-Vos chantiers sont enregistrés dans Documents\Notices BCDI. Pour sauvegarder un
+Vos chantiers sont enregistrés dans Documents\Notilib. Pour sauvegarder un
 chantier, copiez son fichier « .chantier ».
 
 Logiciel libre sous licence GNU GPL v3 (voir LICENSE.txt).

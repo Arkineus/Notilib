@@ -43,12 +43,20 @@ class Reglages:
     dewey_orientation: str = '371.4'
     # Documentaire sans Dewey : signe placé devant la cote en attendant.
     marque_sans_dewey: str = '?'
-    # Mot devant le numéro de tome dans le titre.
-    mot_tome: str = 'T.'
-    mot_tome_manga: str = 'Vol.'
+    # Mot devant le numéro de tome dans le titre, par catégorie (T., Tome, Vol., Volume…).
+    mots_tome: dict = field(default_factory=lambda: {c: ('Vol.' if c == 'M' else 'T.') for c in CATEGORIES})
     chiffres_tome: int = 2
+    # La notice Notilib complète les champs vides avec les autres sources (Sudoc, Open Library,
+    # Google Books) et remplit Publics et Genres d'après la notice. Désactivé, elle reproduit
+    # exactement le premier catalogage (sert aux tests de non-régression).
+    enrichir: bool = True
+    # Clé Google Books facultative (sans clé, le nombre de recherches par jour est limité).
+    cle_google_books: str = ''
     # Ordre de préférence des sources pour la notice principale.
-    ordre_sources: list = field(default_factory=lambda: ['BnF', 'Sudoc'])
+    ordre_sources: list = field(default_factory=lambda: ['BnF', 'Sudoc', 'Open Library', 'Google Books'])
+
+    def mot_tome(self, cat):
+        return self.mots_tome.get(cat) or 'T.'
 
     # ------------------------------------------------------------------ fichier
     def vers_dict(self) -> dict:
@@ -58,7 +66,13 @@ class Reglages:
     def depuis_dict(cls, d: dict) -> 'Reglages':
         r = cls()
         noms = {f.name for f in fields(cls)}
-        for k, v in (d or {}).items():
+        d = dict(d or {})
+        # anciens réglages (un mot pour tous, un pour les mangas)
+        if 'mot_tome' in d or 'mot_tome_manga' in d:
+            ancien = d.pop('mot_tome', 'T.')
+            manga = d.pop('mot_tome_manga', 'Vol.')
+            d.setdefault('mots_tome', {c: (manga if c == 'M' else ancien) for c in CATEGORIES})
+        for k, v in d.items():
             if k not in noms:
                 continue
             if isinstance(getattr(r, k), dict) and isinstance(v, dict):

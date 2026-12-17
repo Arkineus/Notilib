@@ -1,14 +1,14 @@
 [project]
-name = "notices-bcdi"
+name = "notilib"
 version = "0.1.0"
-description = "Liste d'ISBN vers notices MémoNotices pour BCDI (BnF, Sudoc)"
+description = "Liste d'ISBN vers notices MémoNotices pour BCDI (BnF, Sudoc, Open Library, Google Books)"
 readme = "README.md"
 license = {text = "GPL-3.0-or-later"}
 requires-python = ">=3.10"
 dependencies = ["lxml>=4.9", "PySide6-Essentials>=6.7"]
 
 [project.gui-scripts]
-notices-bcdi = "notices_bcdi.interface.app:main"
+notilib = "notilib.interface.app:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

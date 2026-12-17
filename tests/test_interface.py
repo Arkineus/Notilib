@@ -10,7 +10,7 @@ pytest.importorskip('PySide6')
 
 from PySide6.QtCore import QCoreApplication  # noqa: E402
 
-from notices_bcdi.moteur import recherche  # noqa: E402
+from notilib.moteur import recherche  # noqa: E402
 from test_regression import charger_reponses  # noqa: E402
 
 REP = charger_reponses()
@@ -22,13 +22,15 @@ CAPTURES = os.environ.get('CAPTURES')
 def fenetre(qtbot, tmp_path, monkeypatch):
     monkeypatch.setitem(recherche.SOURCES, 'BnF', lambda c, i: REP.get(i, {}).get('BnF', {'recs': []}))
     monkeypatch.setitem(recherche.SOURCES, 'Sudoc', lambda c, i: REP.get(i, {}).get('Sudoc', {'recs': []}))
+    monkeypatch.setitem(recherche.SOURCES, 'Open Library', lambda c, i: {'texte': ''})
+    monkeypatch.setitem(recherche.SOURCES, 'Google Books', lambda c, i, k='': {'texte': ''})
     from PySide6.QtCore import QStandardPaths
     QStandardPaths.setTestModeEnabled(True)
-    QCoreApplication.setOrganizationName('NoticesBCDI-tests')
-    from notices_bcdi.interface.fenetre import Fenetre
-    from notices_bcdi.moteur.chantier import Chantier
+    QCoreApplication.setOrganizationName('Notilib-tests')
+    from notilib.interface.fenetre import Fenetre
+    from notilib.moteur.chantier import Chantier
     from PySide6.QtWidgets import QApplication
-    from notices_bcdi.interface import theme
+    from notilib.interface import theme
     theme.appliquer(QApplication.instance())
     f = Fenetre()
     qtbot.addWidget(f)
@@ -68,15 +70,17 @@ def test_parcours_complet(fenetre, qtbot, tmp_path, monkeypatch):
     # le manga D. Gray-Man n'est dans aucun catalogue : voyant rouge, saisie à la main
     v.cherche.setText('9782723494274')
     assert v.liste.count() == 1 and v.isbn == '9782723494274'
-    v.editeurs['title'].setText('D. Gray-Man. Vol. 07. Le destructeur du temps')
+    v.editeurs['title'].setPlainText('D. Gray-Man. Vol. 07. Le destructeur du temps')
     v.editeurs['cat'].setCurrentIndex(v.editeurs['cat'].findData('M'))
     v._enregistrer('cat')
     v.editeurs['coll'].setText('D. Gray-Man')
-    v.editeurs['auts'].setPlainText('Hoshino, Katsura (Auteur)')
+    v.editeurs['auts'].setPlainText('Hoshino, Katsura')
+    v.editeurs['fonctions'].setPlainText('Auteur')
     v._tout_enregistrer()
     v.editeurs['coll'].setText('D. Gray-Man')
     n = f.modele.notice('9782723494274')
     assert n['title'].startswith('D. Gray-Man') and n['cat'] == 'M' and n['cote'] == 'M DGR'
+    assert n['auts'][0]['name'] == 'Hoshino, Katsura'
     v.cherche.clear()
     # première notice : correction de la catégorie, la cote suit
     v.liste.setCurrentRow(0)
@@ -84,7 +88,21 @@ def test_parcours_complet(fenetre, qtbot, tmp_path, monkeypatch):
     v.editeurs['cat'].setCurrentIndex(v.editeurs['cat'].findData('T'))
     v._enregistrer('cat')
     assert f.modele.notice(isbn)['cote'].startswith('T ')
-    assert v.libelles['cat'].font().bold()
+    assert v.libelles['cat'].property('modifie') and v.editeurs['cat'].property('modifie')
+    assert not v.libelles['title'].property('modifie')
+    v.onglets.setCurrentIndex(1)
+    capture(f, '2b_analyse')
+    v.onglets.setCurrentIndex(0)
+    # la notice BnF reste telle que récupérée ; on peut la prendre comme notice de départ et la modifier
+    v.source.setCurrentIndex(v.source.findData('BnF'))
+    v._source_choisie(0)
+    assert v.version == 'BnF' and f.modele.notice(isbn)['cote'] == ''
+    v.editeurs['cote'].setText('T XYZ')
+    v._tout_enregistrer(); v._afficher()
+    assert v.editeurs['cote'].property('modifie') and f.modele.notice(isbn)['cote'] == 'T XYZ'
+    assert f.modele.chantier.corrections(isbn) == {'Notilib': {'cat': 'T'}, 'BnF': {'cote': 'T XYZ'}}
+    v.source.setCurrentIndex(v.source.findData('Notilib'))
+    v._source_choisie(0)
     capture(f, '2_validation')
     for _ in range(5):
         v.b_valider.click()
@@ -93,7 +111,7 @@ def test_parcours_complet(fenetre, qtbot, tmp_path, monkeypatch):
     f.nav.setCurrentRow(2)
     capture(f, '3_export')
     sortie = str(tmp_path / 'notices.xml')
-    monkeypatch.setattr('notices_bcdi.interface.ecran_export.QFileDialog.getSaveFileName',
+    monkeypatch.setattr('notilib.interface.ecran_export.QFileDialog.getSaveFileName',
                         lambda *a, **k: (sortie, ''))
     f.export.r_toutes.setChecked(True)
     f.export._exporter()
@@ -102,12 +120,13 @@ def test_parcours_complet(fenetre, qtbot, tmp_path, monkeypatch):
     with open(sortie, encoding='iso-8859-1') as fh:
         xml = fh.read()
     assert 'D. Gray-Man' in xml and xml.count('<NOTICE_GENERALE>') == 5
+    assert '<PUBLICS_N>' in xml
 
     f.nav.setCurrentRow(3)
     capture(f, '4_reglages')
     f.reglages.prefixes['R'].setText('RO')
     f.reglages._enregistrer_sans_message = True
-    monkeypatch.setattr('notices_bcdi.interface.ecran_reglages.QMessageBox.information', lambda *a, **k: None)
+    monkeypatch.setattr('notilib.interface.ecran_reglages.QMessageBox.information', lambda *a, **k: None)
     f.reglages._enregistrer()
     assert any(f.modele.notice(i)['cote'].startswith('RO ') for i in LOT)
     f.fermer()

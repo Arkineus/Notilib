@@ -1,8 +1,8 @@
 """Sans argument : ouvre le logiciel. Avec une commande : ligne de commande.
 
-  python -m notices_bcdi ajouter  mon_lot.chantier isbn.txt
-  python -m notices_bcdi chercher mon_lot.chantier
-  python -m notices_bcdi exporter mon_lot.chantier sortie/notices
+  python -m notilib ajouter  mon_lot.chantier isbn.txt
+  python -m notilib chercher mon_lot.chantier
+  python -m notilib exporter mon_lot.chantier sortie/notices
 """
 import argparse
 import os
@@ -19,7 +19,7 @@ def main(argv=None):
     if not argv:
         from .interface.app import main as interface
         return interface()
-    ap = argparse.ArgumentParser(prog='notices_bcdi', description=__doc__,
+    ap = argparse.ArgumentParser(prog='notilib', description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest='cmd', required=True)
     a = sp.add_parser('ajouter'); a.add_argument('chantier'); a.add_argument('fichier')

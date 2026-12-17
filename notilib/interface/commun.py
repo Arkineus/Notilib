@@ -54,9 +54,10 @@ def principal(bouton, grand=False):
 
 
 def carte(*widgets, marges=14):
-    """Encadré blanc aux coins arrondis contenant les widgets ou layouts donnés."""
+    """Encadré contenant les widgets ou layouts donnés."""
     from PySide6.QtWidgets import QVBoxLayout, QLayout
     f = QFrame()
+    f.setFrameShape(QFrame.StyledPanel)
     f.setObjectName('carte')
     lay = QVBoxLayout(f)
     lay.setContentsMargins(marges, marges, marges, marges)

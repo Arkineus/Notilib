@@ -19,9 +19,9 @@ from .ecran_saisie import EcranSaisie
 from .ecran_validation import EcranValidation
 from .modele import Modele
 
-NOM = 'Notices BCDI'
+NOM = 'Notilib'
 ACCROCHE = 'Des ISBN aux notices BCDI'
-SITE = 'https://github.com/Arkineus/notices-bcdi'
+SITE = 'https://github.com/Arkineus/notilib'
 
 
 def dossier_config():
@@ -41,11 +41,11 @@ class Accueil(QWidget):
         super().__init__()
         self.setObjectName('ecran')
         t = QLabel(NOM)
-        t.setStyleSheet('font-size: 30pt; font-weight: 800; color: #18233d;')
+        t.setObjectName('titreAppli')
         sous = QLabel('Transformez une liste d\'ISBN en notices pour BCDI, d\'après les catalogues '
-                      'de la BnF et du Sudoc, en suivant le manuel de cotation de votre CDI.')
+                      'de la BnF, du Sudoc, d\'Open Library et de Google Books, en suivant le manuel de cotation de votre CDI.')
         sous.setWordWrap(True)
-        sous.setStyleSheet('font-size: 12pt; color: #5f6b7a;')
+        sous.setObjectName('doux'); f = sous.font(); f.setPointSize(12); sous.setFont(f)
         b_nouveau = principal(QPushButton('Nouveau chantier'), grand=True)
         b_nouveau.setMinimumWidth(200)
         b_nouveau.clicked.connect(fenetre.nouveau)
@@ -62,7 +62,7 @@ class Accueil(QWidget):
         h = QHBoxLayout(); h.addWidget(b_nouveau); h.addWidget(b_ouvrir); h.addStretch()
         col.addLayout(h)
         col.addSpacing(18)
-        self.l_recents = QLabel('<b>Reprendre un chantier</b> <span style="color:#5f6b7a">(double-clic)</span>')
+        self.l_recents = QLabel('<b>Reprendre un chantier</b> (double-clic)')
         col.addWidget(self.l_recents)
         col.addWidget(self.recents)
         col.addStretch()
@@ -135,6 +135,7 @@ class Fenetre(QMainWindow):
         self.saisie.livres_changes.connect(self._livres_changes)
         self.validation.etats_changes.connect(self._maj_statut)
         self.reglages.reglages_changes.connect(self._reglages_changes)
+        self.reglages.apparence_changee.connect(self._apparence)
         self.recherche.progres.connect(self._progres)
         self.recherche.fini.connect(self._recherche_finie)
 
@@ -159,7 +160,8 @@ class Fenetre(QMainWindow):
     def _a_propos(self):
         QMessageBox.about(self, 'À propos', (
             '<b>%s</b> version %s<br><br>Logiciel libre (licence GNU GPL v3) pour les professeurs '
-            'documentalistes.<br>Notices issues de la BnF et du Sudoc, sous Licence ouverte Etalab.<br>'
+            'documentalistes.<br>Notices issues de la BnF et du Sudoc (Licence ouverte Etalab), '
+            'd\'Open Library et de Google Books.<br>'
             '<a href="%s">%s</a>') % (NOM, __version__, SITE, SITE))
 
     # -------------------------------------------------------------- chantiers
@@ -283,6 +285,13 @@ class Fenetre(QMainWindow):
             self.statusBar().showMessage('Recherche terminée : passez à la validation des notices.', 8000)
 
     # -------------------------------------------------------------- réglages
+    def _apparence(self, apparence):
+        from PySide6.QtWidgets import QApplication
+        from . import theme
+        theme.appliquer(QApplication.instance(), apparence)
+        if self.modele:
+            self.validation._afficher()
+
     def _reglages_changes(self, rg):
         rg.enregistrer(self.reglages_poste)
         if self.modele:

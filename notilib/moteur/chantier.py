@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS livre (
     recherche TEXT NOT NULL DEFAULT 'a_faire',      -- a_faire, faite
     validation TEXT NOT NULL DEFAULT 'a_valider',   -- a_valider, validee, a_revoir
     principale TEXT,                                -- source choisie à la main (NULL = ordre des réglages)
-    corrections TEXT NOT NULL DEFAULT '{}'          -- {champ: valeur} saisis à la main
+    corrections TEXT NOT NULL DEFAULT '{}'          -- {version: {champ: valeur}} saisis à la main
 );
 CREATE TABLE IF NOT EXISTS reponse (
     isbn TEXT NOT NULL, source TEXT NOT NULL, contenu TEXT NOT NULL, date TEXT NOT NULL,
@@ -181,11 +181,20 @@ class Chantier:
         return r[0] if r else None
 
     # ------------------------------------------------------------------ choix et corrections
+    @staticmethod
+    def _par_version(texte):
+        """Corrections rangées par version ; l'ancien format à plat (avant Notilib) est
+        rattaché à la version Notilib."""
+        c = json.loads(texte or '{}')
+        if c and not all(isinstance(v, dict) for v in c.values()):
+            c = {'Notilib': c}
+        return c
+
     def choix(self):
-        """{isbn: {'principale': ..., 'corrections': {...}}} pour `assemblage.assembler_lot`."""
+        """{isbn: {'principale': ..., 'corrections': {version: {...}}}} pour `assemblage.assembler_lot`."""
         out = {}
         for isbn, princ, corr in self._cx().execute('SELECT isbn, principale, corrections FROM livre'):
-            c = json.loads(corr or '{}')
+            c = self._par_version(corr)
             if princ or c:
                 out[isbn] = {'principale': princ, 'corrections': c}
         return out
@@ -198,20 +207,32 @@ class Chantier:
         r = self._cx().execute('SELECT principale FROM livre WHERE isbn=?', (isbn,)).fetchone()
         return r[0] if r else None
 
-    def corriger(self, isbn, champ, valeur):
-        """Enregistre une valeur saisie à la main (None efface la correction)."""
+    def corriger(self, isbn, champ, valeur, version='Notilib'):
+        """Enregistre une valeur saisie à la main dans une version (None efface la correction)."""
         with self._cx() as cx:
             r = cx.execute('SELECT corrections FROM livre WHERE isbn=?', (isbn,)).fetchone()
-            c = json.loads(r[0] or '{}') if r else {}
+            c = self._par_version(r[0]) if r else {}
+            v = c.setdefault(version, {})
             if valeur is None:
-                c.pop(champ, None)
+                v.pop(champ, None)
             else:
-                c[champ] = valeur
+                v[champ] = valeur
+            if not v:
+                c.pop(version)
             cx.execute('UPDATE livre SET corrections=? WHERE isbn=?', (json.dumps(c, ensure_ascii=False), isbn))
 
-    def corrections(self, isbn):
+    def effacer_corrections(self, isbn, version):
+        with self._cx() as cx:
+            r = cx.execute('SELECT corrections FROM livre WHERE isbn=?', (isbn,)).fetchone()
+            c = self._par_version(r[0]) if r else {}
+            c.pop(version, None)
+            cx.execute('UPDATE livre SET corrections=? WHERE isbn=?', (json.dumps(c, ensure_ascii=False), isbn))
+
+    def corrections(self, isbn, version=None):
+        """Toutes les corrections {version: {...}}, ou celles d'une version."""
         r = self._cx().execute('SELECT corrections FROM livre WHERE isbn=?', (isbn,)).fetchone()
-        return json.loads(r[0] or '{}') if r else {}
+        c = self._par_version(r[0]) if r else {}
+        return c if version is None else c.get(version, {})
 
     def valider(self, isbn, etat='validee'):
         assert etat in ETATS_VALIDATION

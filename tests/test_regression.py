@@ -8,8 +8,9 @@ import os
 
 from lxml import etree
 
-from notices_bcdi.moteur.assemblage import assembler_lot
-from notices_bcdi.moteur.export import arbre_xml, valider
+from notilib.moteur.assemblage import assembler_lot
+from notilib.moteur.export import arbre_xml, valider
+from notilib.moteur.reglages import Reglages
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 D = os.path.join(ICI, 'donnees')
@@ -46,7 +47,8 @@ def par_isbn(racine):
 
 def test_meme_xml_que_le_lot_livre():
     isbns = isbns_du_lot()
-    notices, absents = assembler_lot(isbns, charger_reponses())
+    # sans enrichissement, la notice Notilib doit reproduire exactement le premier catalogage
+    notices, absents = assembler_lot(isbns, charger_reponses(), Reglages(enrichir=False))
     racine = arbre_xml(notices)
     assert valider(racine) == []
     ref = par_isbn(etree.parse(os.path.join(D, 'reference_1223.xml')).getroot())

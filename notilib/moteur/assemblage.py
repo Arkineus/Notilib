@@ -15,15 +15,20 @@ import collections
 import re
 
 from . import regles as R
+from . import versions as V
 from .reglages import Reglages, PAR_DEFAUT
 from .sources import chiffres, isbn10
 
-LIBELLE_SOURCE = {'BnF': 'BnF', 'Sudoc': 'Sudoc'}
+NOTILIB = V.NOTILIB
+ORDRE_VERSIONS = (NOTILIB,) + V.CATALOGUES + V.COMPLEMENTS
 
-# Champs que la documentaliste peut corriger dans la notice finale.
-CHAMPS_MODIFIABLES = ('cat', 'cote', 'title', 'edition', 'pubs', 'coll', 'collno', 'langs', 'auts',
+# Champs que la documentaliste peut corriger, dans toutes les versions.
+CHAMPS_MODIFIABLES = ('cat', 'cote', 'title', 'edition', 'pubs', 'coll', 'collno', 'issn', 'langs', 'auts',
                       'collation', 'year', 'resume', 'kw', 'descripteurs', 'dewey', 'notes',
-                      'auteur_cote', 'titre_cote', 'series')
+                      'auteur_cote', 'titre_cote', 'series', 'typedoc', 'support', 'type_notice',
+                      'significatif', 'catalogue', 'temporaire', 'code_barre', 'no_normalise', 'cout',
+                      'standard', 'natures', 'types_nature', 'disciplines', 'niveaux', 'publics',
+                      'genres', 'centres', 'divers', 'date_per')
 # Changer l'un de ces champs fait recalculer la cote (sauf si la cote a été saisie à la main).
 CHAMPS_COTE = {'cat', 'dewey', 'auteur_cote', 'titre_cote', 'series'}
 
@@ -95,7 +100,7 @@ def indices_series(isbns, versions):
 
 
 # ------------------------------------------------------------------ une notice
-def _notice_depuis(isbn, rec, source, autres, hints, series_cat, rg):
+def notice_unimarc(isbn, rec, source, autres, hints, series_cat, rg):
     """Notice BCDI bâtie sur `rec` (version `source`), complétée par les `autres` versions."""
     extra = {}
     sud = autres.get('Sudoc') if source == 'BnF' else None
@@ -127,43 +132,46 @@ def _notice_depuis(isbn, rec, source, autres, hints, series_cat, rg):
     return n
 
 
-def notices_par_version(isbn, versions, hints, series_cat, reglages=None):
-    """Une notice BCDI par version disponible, pour l'écran de comparaison."""
+def enregistrements(isbn, reponses_isbn):
+    """Enregistrements UNIMARC retenus pour un ISBN : {'BnF': rec|None, 'Sudoc': rec|None}."""
+    return {s: choisir_enregistrement(isbn, reponses_isbn.get(s)) for s in V.CATALOGUES if s in reponses_isbn}
+
+
+def versions_du_livre(isbn, reponses_isbn, hints, series_cat, reglages=None):
+    """Toutes les versions disponibles d'une notice, Notilib en premier."""
     rg = reglages or PAR_DEFAUT
+    recs = enregistrements(isbn, reponses_isbn)
+    brutes = {}
+    for s, rec in recs.items():
+        if rec is not None:
+            brutes[s] = V.depuis_unimarc(isbn, rec, s)
+            if s == 'BnF':
+                brutes[s]['via'] = (reponses_isbn.get('BnF') or {}).get('via', '')
+    for s, conv in (('Open Library', V.depuis_openlibrary), ('Google Books', V.depuis_googlebooks)):
+        if reponses_isbn.get(s):
+            v = conv(isbn, reponses_isbn[s])
+            if v:
+                brutes[s] = v
     out = {}
-    for source, rec in versions.items():
-        if rec is not None:
-            out[source] = _notice_depuis(isbn, rec, source, versions, hints, series_cat, rg)
+    n = V.notilib(isbn, recs, brutes, hints, series_cat, rg, notice_unimarc)
+    if n is not None:
+        if recs.get('BnF') is not None and n.get('ark'):
+            n['via'] = (reponses_isbn.get('BnF') or {}).get('via', '')
+        out[NOTILIB] = n
+    for s in ORDRE_VERSIONS[1:]:
+        if s in brutes:
+            out[s] = brutes[s]
     return out
-
-
-def notice_finale(isbn, versions, hints, series_cat, reglages=None, principale=None):
-    """Notice proposée par défaut : la première version disponible dans l'ordre des réglages
-    (ou celle que la documentaliste a choisie), complétée par les autres."""
-    rg = reglages or PAR_DEFAUT
-    ordre = [principale] if principale else []
-    ordre += [s for s in rg.ordre_sources if s not in ordre]
-    ordre += [s for s in versions if s not in ordre]
-    for source in ordre:
-        rec = versions.get(source)
-        if rec is not None:
-            n = _notice_depuis(isbn, rec, source, versions, hints, series_cat, rg)
-            if source != rg.ordre_sources[0] and not principale:
-                n['flags'].insert(0, 'notice absente de la %s, reprise du %s' % (rg.ordre_sources[0], source))
-            return n
-    return None
 
 
 def notice_vide(isbn):
     """Notice à saisir entièrement à la main, pour un livre absent de tous les catalogues."""
-    return {
-        'isbn': isbn, 'cat': 'R', 'cote': '', 'title': '', 'edition': '', 'pubs': [], 'coll': None,
-        'collno': '', 'issn': '', 'langs': ['Fre'], 'auts': [], 'collation': '', 'year': '',
-        'resume': '', 'kw': [], 'dewey': '', 'dew_src': '', 'nature': R.NATURE['R'], 'tn': 'Fiction',
-        'ark': '', 'flags': ['notice saisie à la main (livre absent de la BnF et du Sudoc)'],
-        'series': '', 'typedoc': 'Texte imprimé', 'support': 'Livre', 'auteur_cote': '',
-        'titre_cote': '', 'src': 'Saisie manuelle', 'liens': [], 'via': '',
-    }
+    n = V.notice_vide(isbn)
+    n.update({'cat': 'R', 'langs': ['Fre'], 'nature': R.NATURE['R'], 'tn': 'Fiction',
+              'natures': [R.NATURE['R']], 'types_nature': ['Fiction'],
+              'flags': ['notice saisie à la main (livre absent de tous les catalogues)'],
+              'src': 'Saisie manuelle'})
+    return n
 
 
 def auteur(nom, fonction='Auteur', collectivite=False):
@@ -192,10 +200,15 @@ def appliquer_corrections(n, corrections, reglages=None):
             n['titre_cote'] = n.get('title') or ''
         if 'auteur_cote' not in corrections and n.get('auts'):
             n['auteur_cote'] = n['auts'][0].get('sur', '')
-    if 'cat' in corrections:
+    selon_plan = n.get('src') in (NOTILIB, 'Saisie manuelle')
+    if 'cat' in corrections and selon_plan:
         n['nature'] = R.NATURE.get(n['cat'], '')
         n['tn'] = 'Documentaire' if n['cat'] in ('DOC', 'O') else 'Fiction'
-    if (manuelle or CHAMPS_COTE & set(corrections)) and 'cote' not in corrections:
+        if 'natures' not in corrections:
+            n['natures'] = [n['nature']] if n['nature'] else []
+        if 'types_nature' not in corrections:
+            n['types_nature'] = [n['tn']]
+    if selon_plan and (manuelle or CHAMPS_COTE & set(corrections)) and 'cote' not in corrections:
         n['cote'], _ = R.calculer_cote(n['cat'], n.get('dewey', '') if n['cat'] == 'DOC' else '',
                                        n.get('auteur_cote', ''), n.get('titre_cote', ''),
                                        n.get('series', ''), rg)
@@ -205,28 +218,28 @@ def appliquer_corrections(n, corrections, reglages=None):
 
 # ------------------------------------------------------------------ un lot entier
 def assembler_lot(isbns, reponses, reglages=None, choix=None):
-    """Construit les notices finales d'un lot.
+    """Construit les notices à exporter d'un lot.
 
-    `reponses` : {isbn: {'BnF': {'recs': [...], 'via': ...}, 'Sudoc': {'recs': [...]}}}
-    (forme renvoyée par `sources.bnf` et `sources.sudoc`).
-    `choix` : {isbn: {'principale': 'Sudoc', 'corrections': {...}}} saisis dans l'interface.
+    `reponses` : {isbn: {source: réponse}} (forme renvoyée par `sources`).
+    `choix` : {isbn: {'principale': version de départ, 'corrections': {version: {champ: valeur}}}}.
     Renvoie (notices, isbn_sans_notice).
     """
     rg = reglages or PAR_DEFAUT
     choix = choix or {}
-    versions = {i: {s: choisir_enregistrement(i, r) for s, r in reponses.get(i, {}).items()} for i in isbns}
-    hints, series_cat = indices_series(isbns, versions)
+    recs = {i: enregistrements(i, reponses.get(i, {})) for i in isbns}
+    hints, series_cat = indices_series(isbns, recs)
     notices, absents = [], []
     for isbn in isbns:
         c = choix.get(isbn, {})
-        n = notice_finale(isbn, versions[isbn], hints, series_cat, rg, c.get('principale'))
+        corr = c.get('corrections') or {}
+        vs = versions_du_livre(isbn, reponses.get(isbn, {}), hints, series_cat, rg)
+        depart = c.get('principale') or NOTILIB
+        n = vs.get(depart) or vs.get(NOTILIB) or next(iter(vs.values()), None)
         if n is None:
-            if not (c.get('corrections') or {}).get('title'):
+            if not (corr.get(NOTILIB) or {}).get('title'):
                 absents.append(isbn)
                 continue
             n = notice_vide(isbn)
-        if n['src'] == 'BnF' and reponses.get(isbn):
-            n['via'] = (reponses[isbn].get('BnF') or {}).get('via', '')
-        n = appliquer_corrections(n, c.get('corrections'), rg)
+        n = appliquer_corrections(n, corr.get(n['src'] if n['src'] in vs else NOTILIB), rg)
         notices.append(n)
     return notices, absents

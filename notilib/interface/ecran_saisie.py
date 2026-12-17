@@ -67,7 +67,7 @@ class EcranSaisie(QWidget):
         ls.addLayout(h)
         ls.addWidget(self.retour)
 
-        g_rech = QGroupBox('2. Chercher les notices à la BnF et au Sudoc')
+        g_rech = QGroupBox('2. Chercher les notices dans les catalogues')
         lr = QVBoxLayout(g_rech)
         lr.addWidget(aide('Environ 3 secondes par livre : la BnF limite le nombre de demandes. '
                           'Vous pouvez commencer à valider les premiers livres pendant la recherche, '

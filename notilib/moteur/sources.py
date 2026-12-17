@@ -1,4 +1,4 @@
-"""Interrogation des sources : BnF (SRU), Sudoc (Abes), Motbis (Réseau Canopé).
+"""Interrogation des sources : BnF (SRU), Sudoc (Abes), Open Library, Google Books, Motbis (Réseau Canopé).
 
 Seules des sources ouvertes et gratuites sont utilisées. Les réponses HTTP sont
 gardées en cache (dans le chantier ou dans un dossier), ce qui permet de reprendre
@@ -8,13 +8,17 @@ import hashlib, html, json, os, re, sys, time, unicodedata
 import urllib.request, urllib.parse, urllib.error
 from lxml import etree
 
-UA = 'NoticesBCDI/0.1 (logiciel libre de catalogage pour CDI; +https://github.com/Arkineus/notices-bcdi)'
+UA = 'Notilib/0.1 (logiciel libre de catalogage pour CDI; +https://github.com/Arkineus/notilib)'
 DOMAINES = {
     'bnf': 'catalogue.bnf.fr',
     'sudoc': 'www.sudoc.fr',
     'motbis': 'www.reseau-canope.fr',
+    'openlibrary': 'openlibrary.org',
+    'googlebooks': 'www.googleapis.com',
 }
-DELAI = {'catalogue.bnf.fr': 1.0, 'www.sudoc.fr': 0.4, 'www.reseau-canope.fr': 0.4}
+# délai minimal entre deux appels au même site (conditions d'usage de chaque service)
+DELAI = {'catalogue.bnf.fr': 1.0, 'www.sudoc.fr': 1.0, 'www.reseau-canope.fr': 0.4,
+         'openlibrary.org': 1.0, 'www.googleapis.com': 0.5}
 
 
 class Absent(Exception):
@@ -209,6 +213,21 @@ def sudoc(client, isbn):
             root = etree.fromstring(x.encode('utf-8'))
             recs.append(_marcxml_vers_rec(root, 'sudoc:' + ppn))
     return {'recs': recs}
+
+
+def openlibrary(client, isbn):
+    """Open Library (Internet Archive) : notice JSON, données ouvertes."""
+    st, body = client.get('https://openlibrary.org/api/books?bibkeys=ISBN:%s&format=json&jscmd=data' % isbn)
+    return {'texte': body if st == 200 else ''}
+
+
+def googlebooks(client, isbn, cle=''):
+    """Google Books : fonctionne sans clé avec un quota partagé ; une clé personnelle est possible."""
+    url = 'https://www.googleapis.com/books/v1/volumes?q=isbn:%s' % isbn
+    if cle:
+        url += '&key=' + urllib.parse.quote(cle)
+    st, body = client.get(url)
+    return {'texte': body if st == 200 else ''}
 
 
 def _txt(s):

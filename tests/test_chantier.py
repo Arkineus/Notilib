@@ -2,12 +2,12 @@ import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 import json, os
 
-from notices_bcdi.moteur.assemblage import assembler_lot, notices_par_version, indices_series, choisir_enregistrement
-from notices_bcdi.moteur.chantier import Chantier, analyser_saisie
-from notices_bcdi.moteur.export import arbre_xml, valider
-from notices_bcdi.moteur.recherche import chercher
-from notices_bcdi.moteur.reglages import Reglages
-from notices_bcdi.moteur.regles import calculer_cote
+from notilib.moteur.assemblage import assembler_lot, versions_du_livre, indices_series, choisir_enregistrement, enregistrements
+from notilib.moteur.chantier import Chantier, analyser_saisie
+from notilib.moteur.export import arbre_xml, valider
+from notilib.moteur.recherche import chercher
+from notilib.moteur.reglages import Reglages
+from notilib.moteur.regles import calculer_cote
 from test_regression import charger_reponses
 
 REP = charger_reponses()
@@ -25,9 +25,11 @@ class FauxClient:
 
 
 def test_chantier_complet(tmp_path, monkeypatch):
-    from notices_bcdi.moteur import recherche
+    from notilib.moteur import recherche
     monkeypatch.setitem(recherche.SOURCES, 'BnF', lambda c, i: REP[i].get('BnF', {'recs': []}))
     monkeypatch.setitem(recherche.SOURCES, 'Sudoc', lambda c, i: REP[i].get('Sudoc', {'recs': []}))
+    monkeypatch.setitem(recherche.SOURCES, 'Open Library', lambda c, i: {'texte': ''})
+    monkeypatch.setitem(recherche.SOURCES, 'Google Books', lambda c, i, k='': {'texte': ''})
     ch = Chantier(str(tmp_path / 'essai.chantier'))
     ajoutes, rejets, doublons = ch.ajouter('9782012009158\n9782070538515\n9782723494274\nxx\n9782012009158')
     assert len(ajoutes) == 3 and len(rejets) == 1 and doublons == ['9782012009158']
@@ -47,7 +49,7 @@ def test_chantier_complet(tmp_path, monkeypatch):
 
 
 def test_cote_saisie_a_la_main_jamais_ecrasee():
-    ch_choix = {'9782012009158': {'corrections': {'cote': 'R PAV-S', 'cat': 'T'}}}
+    ch_choix = {'9782012009158': {'corrections': {'Notilib': {'cote': 'R PAV-S', 'cat': 'T'}}}}
     notices, _ = assembler_lot(['9782012009158'], {'9782012009158': REP['9782012009158']}, choix=ch_choix)
     assert notices[0]['cote'] == 'R PAV-S'
 
@@ -62,24 +64,61 @@ def test_reglages_autre_cdi():
 
 
 def test_reglages_fichier(tmp_path):
-    rg = Reglages(); rg.prefixes['P'] = 'POE'; rg.mot_tome = 'Tome'
+    rg = Reglages(); rg.prefixes['P'] = 'POE'; rg.mots_tome['BD'] = 'Tome'
     p = str(tmp_path / 'r.json'); rg.enregistrer(p)
     r2 = Reglages.charger(p)
-    assert r2.prefixes['P'] == 'POE' and r2.prefixes['R'] == 'R' and r2.mot_tome == 'Tome'
+    assert r2.prefixes['P'] == 'POE' and r2.prefixes['R'] == 'R' and r2.mot_tome('BD') == 'Tome' and r2.mot_tome('M') == 'Vol.'
 
 
 def test_versions_comparables():
     isbn = '9782070538515'
-    versions = {s: choisir_enregistrement(isbn, r) for s, r in REP[isbn].items()}
-    hints, sc = indices_series([isbn], {isbn: versions})
-    par_v = notices_par_version(isbn, versions, hints, sc)
-    assert 'BnF' in par_v and all(v['cote'] for v in par_v.values())
+    recs = {isbn: enregistrements(isbn, REP[isbn])}
+    hints, sc = indices_series([isbn], recs)
+    vs = versions_du_livre(isbn, REP[isbn], hints, sc)
+    assert list(vs)[0] == 'Notilib' and 'BnF' in vs
+    assert vs['Notilib']['cote'] and vs['BnF']['cote'] == ''      # BnF brute : pas de cote
+    assert vs['Notilib']['src'] == 'Notilib' and vs['BnF']['src'] == 'BnF'
+
+
+def test_corrections_par_version(tmp_path):
+    ch = Chantier(str(tmp_path / 'v.chantier'))
+    ch.ajouter('9782070538515')
+    ch.corriger('9782070538515', 'title', 'Titre corrigé', version='BnF')
+    ch.corriger('9782070538515', 'cote', 'R XYZ')
+    assert ch.corrections('9782070538515') == {'BnF': {'title': 'Titre corrigé'}, 'Notilib': {'cote': 'R XYZ'}}
+    ch.choisir_principale('9782070538515', 'BnF')
+    notices, _ = assembler_lot(['9782070538515'], {'9782070538515': REP['9782070538515']}, choix=ch.choix())
+    assert notices[0]['title'] == 'Titre corrigé' and notices[0]['src'] == 'BnF' and notices[0]['corrige'] == ['title']
+
+
+def test_open_library_et_google_books():
+    from notilib.moteur import versions as V
+    ol = {'texte': json.dumps({'ISBN:9780000000002': {'title': 'Le Livre', 'subtitle': 'roman',
+          'authors': [{'name': 'Marie Dupont'}], 'publishers': [{'name': 'Gallimard'}],
+          'publish_date': 'March 2004', 'number_of_pages': 212}})}
+    gb = {'texte': json.dumps({'items': [{'volumeInfo': {'title': 'Le Livre', 'authors': ['Marie Dupont'],
+          'description': '<p>Un résumé.</p>', 'language': 'fr', 'publishedDate': '2004-03-01',
+          'industryIdentifiers': [{'identifier': '9780000000002'}]}}]})}
+    vs = versions_du_livre('9780000000002', {'Open Library': ol, 'Google Books': gb}, {}, {})
+    assert list(vs) == ['Notilib', 'Open Library', 'Google Books']
+    n = vs['Notilib']
+    assert n['title'] == 'Le Livre : roman' and n['auts'][0]['name'] == 'Dupont, Marie'
+    assert n['cote'] == 'R DUP' and n['resume'] == 'Un résumé.' and n['langs'] == ['Fre']
+    assert valider(arbre_xml([n])) == []
+
+
+def test_ancien_format_de_corrections(tmp_path):
+    ch = Chantier(str(tmp_path / 'a.chantier'))
+    ch.ajouter('9782070538515')
+    with ch._cx() as cx:
+        cx.execute("UPDATE livre SET corrections=?", (json.dumps({'cote': 'R AAA'}),))
+    assert ch.corrections('9782070538515') == {'Notilib': {'cote': 'R AAA'}}
 
 
 def test_notice_saisie_a_la_main():
-    from notices_bcdi.moteur.assemblage import auteur
-    choix = {'9782723494274': {'corrections': {'title': 'D. Gray-Man. Vol. 07', 'cat': 'M', 'series': 'D. Gray-Man',
-                                               'auts': [auteur('Hoshino, Katsura')]}}}
+    from notilib.moteur.assemblage import auteur
+    choix = {'9782723494274': {'corrections': {'Notilib': {
+        'title': 'D. Gray-Man. Vol. 07', 'cat': 'M', 'series': 'D. Gray-Man', 'auts': [auteur('Hoshino, Katsura')]}}}}
     notices, absents = assembler_lot(['9782723494274'], {}, choix=choix)
     assert absents == [] and notices[0]['cote'] == 'M DGR' and notices[0]['src'] == 'Saisie manuelle'
     assert valider(arbre_xml(notices)) == []

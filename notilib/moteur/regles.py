@@ -276,7 +276,7 @@ def build_title(rec, cat, hints=None, reglages=None):
         num = hnum
     if part:
         part = part[:1].upper() + part[1:]
-    mot = rg.mot_tome_manga if cat == 'M' else rg.mot_tome
+    mot = rg.mot_tome(cat)
     title_a = A[0] if A else ''
     sub = ' : '.join(lower_sub(e) for e in E)
     if series and num is None and rawv:
@@ -534,76 +534,111 @@ def doc_type(rec):
         return 'Document cartographique', 'Livre'
     return 'Texte imprimé', 'Livre'
 
+def _liste(n, cle, ancienne=None):
+    v = n.get(cle)
+    if v:
+        return list(v)
+    if ancienne and n.get(ancienne):
+        return [n[ancienne]]
+    return []
+
+
 def to_xml(notices, date_saisie=None):
+    """Notices -> arbre MémoNotices, dans l'ordre imposé par la DTD mmnbcdi2009."""
     date_saisie = date_saisie or datetime.date.today().strftime("%d/%m/%Y")
     root = etree.Element('MEMO_NOTICES')
     for n in notices:
+        g_ = n.get
         ns = E(root, 'NOTICES')
         g = E(ns, 'NOTICE_GENERALE')
-        E(g, 'TYPE_DOC_N', n['typedoc'])
-        E(g, 'COTE_N', n['cote'])
-        if n['edition']:
+        E(g, 'TYPE_DOC_N', g_('typedoc') or 'Texte imprimé')
+        if g_('cote'):
+            E(g, 'COTE_N', n['cote'])
+        if g_('edition'):
             E(g, 'EDITION_N', n['edition'])
         E(g, 'ISBN_N', n['isbn'])
-        if n['pubs']:
-            E(g, 'EDITEURS_N', multi(n['pubs']))
-            ed = E(g, 'EDITEURS'); E(ed, 'EDITEUR_E', n['pubs'][0])
-        E(g, 'CODE_BARRE_N', n['isbn'])
-        if n['coll']:
-            if n['issn']:
+        pubs = g_('pubs') or []
+        if pubs:
+            E(g, 'EDITEURS_N', multi(pubs))
+            ed = E(g, 'EDITEURS'); E(ed, 'EDITEUR_E', pubs[0])
+        if g_('no_normalise'):
+            E(g, 'NO_NORMALISE_N', n['no_normalise'])
+        code_barre = g_('code_barre', n['isbn'])
+        if code_barre:
+            E(g, 'CODE_BARRE_N', code_barre)
+        if g_('coll'):
+            if g_('issn'):
                 E(g, 'ISSN_N', n['issn'])
             E(g, 'COLLECTION_N', n['coll'])
             c = E(g, 'COLLECTIONS'); E(c, 'COLLECTION_C', n['coll'])
-            if n['issn']:
+            if g_('issn'):
                 E(c, 'ISSN_C_C', n['issn'])
             E(c, 'SUPPORT_C_C', 'Livre'); E(c, 'TYPE_C_C', 'Collection de livre')
-            if n['collno']:
+            if g_('collno'):
                 E(g, 'NO_COLLECTION_N', n['collno'])
-        E(g, 'TYPE_NOTICE_N', 'Notice générale')
-        E(g, 'SUPPORT_N', n['support'])
-        if n['langs']:
+        if g_('cout'):
+            E(g, 'COUT_N', n['cout'])
+        E(g, 'TYPE_NOTICE_N', g_('type_notice') or 'Notice générale')
+        E(g, 'SUPPORT_N', g_('support') or 'Livre')
+        if g_('standard'):
+            E(g, 'STANDARD_N', n['standard'])
+        if g_('langs'):
             E(g, 'LANGUE_N', multi(n['langs'][:5]))
         E(g, 'TITRE_N', n['title'])
-        E(g, 'SIGNIFICATIF_N', 'Oui')
-        E(g, 'CATALOGUE_N', 'Oui')
+        E(g, 'SIGNIFICATIF_N', g_('significatif') or 'Oui')
+        E(g, 'CATALOGUE_N', g_('catalogue') or 'Oui')
         E(g, 'TITRE_NG_N', n['title'])
-        if n['auts']:
-            E(g, 'AUTEURS_N', multi([a['name'] for a in n['auts']]))
-            a0 = n['auts'][0]
+        auts = g_('auts') or []
+        if auts:
+            E(g, 'AUTEURS_N', multi([a['name'] for a in auts]))
+            a0 = auts[0]
             A = E(g, 'AUTEURS'); E(A, 'AUTEUR_A', a0['name'])
-            m = re.match(r'^(\d{4})', a0['dates'] or '')
+            m = re.match(r'^(\d{4})', a0.get('dates') or '')
             if m:
                 E(A, 'DATE_DE_NAISSANCE_A', m.group(1))
-            m = re.match(r'^\d{4}-(\d{4})$', a0['dates'] or '')
+            m = re.match(r'^\d{4}-(\d{4})$', a0.get('dates') or '')
             if m:
                 E(A, 'DATE_DE_DECES_A', m.group(1))
-            E(A, 'TYPE_AUTEUR_A', a0['type'])
-            E(g, 'FONCTIONS_N', multi([a['role'] for a in n['auts']]))
-        if n['collation']:
+            E(A, 'TYPE_AUTEUR_A', a0.get('type') or 'Personne physique')
+            E(g, 'FONCTIONS_N', multi([a.get('role') or 'Auteur' for a in auts]))
+        if g_('collation'):
             E(g, 'COLLATION_N', n['collation'])
-        if n.get('notes'):
+        if g_('notes'):
             E(g, 'NOTES_N', n['notes'])
-        if n['ark']:
+        if g_('ark'):
             E(g, 'IDENTITE_N', 'BNF-' + n['ark'])
-        if n['year']:
+        if g_('year'):
             E(g, 'DATE_PARUTION_N', n['year'])
         E(g, 'DATE_SAISIE_N', date_saisie)
-        if n['ark']:
-            E(g, 'LIEN_N', 'https://catalogue.bnf.fr/ark:/12148/' + n['ark'])
-        for lien in n.get('liens', []):
-            E(g, 'LIEN_N', lien)
-        E(g, 'TEMPORAIRE_N', 'Non')
-        if n['resume']:
+        # la DTD n'accepte qu'un lien : celui de la BnF en priorité
+        liens = (['https://catalogue.bnf.fr/ark:/12148/' + n['ark']] if g_('ark') else []) + list(g_('liens') or [])
+        if liens:
+            E(g, 'LIEN_N', liens[0])
+        E(g, 'TEMPORAIRE_N', g_('temporaire') or 'Non')
+        if g_('resume'):
             E(g, 'RESUME_N', n['resume'])
-        if n.get('descripteurs'):
+        if g_('descripteurs'):
             E(g, 'DESCRIPTEURS_N', multi(n['descripteurs']))
-        if n['kw']:
+        if g_('kw'):
             E(g, 'MOTS_CLES_N', multi(n['kw'][:12]))
-        if n['dewey']:
+        if g_('dewey'):
             E(g, 'INDICES_N', n['dewey'] + ' /')
-        if n['nature']:
-            E(g, 'NATURES_N', n['nature'] + ' /')
-        E(g, 'TYPES_NATURE_N', n['tn'] + ' /')
+        for cle, balise in (('centres', 'CENTRE_DINTERET_N'), ('disciplines', 'DISCIPLINES_N')):
+            if g_(cle):
+                E(g, balise, multi(n[cle]))
+        natures = _liste(n, 'natures', 'nature')
+        if natures:
+            E(g, 'NATURES_N', multi(natures))
+        for cle, balise in (('niveaux', 'NIVEAUX_N'), ('publics', 'PUBLICS_N'), ('genres', 'GENRES_N')):
+            if g_(cle):
+                E(g, balise, multi(n[cle]))
+        if g_('divers'):
+            E(g, 'DIVNOT_N', n['divers'])
+        if g_('date_per'):
+            E(g, 'DATE_PER_N', n['date_per'])
+        tn = _liste(n, 'types_nature', 'tn')
+        if tn:
+            E(g, 'TYPES_NATURE_N', multi(tn))
     return root
 
 def clean_tree(root):
