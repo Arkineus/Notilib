@@ -529,10 +529,48 @@ def doc_type(rec):
         gmd = sf1(f, 'b').lower()
     ldr = rec.get('ldr', '')
     if 'multisupport' in gmd or ldr[6:7] == 'm':
-        return 'Document multi-support', 'Multi-support'
+        return 'Document multisupport', 'Multisupport'
     if 'cartographique' in gmd or ldr[6:7] == 'e':
         return 'Document cartographique', 'Livre'
     return 'Texte imprimé', 'Livre'
+
+# Anciennes valeurs de Notilib -> valeurs des listes BCDI (relevées dans un export réel).
+VALEURS_BCDI = {
+    'Document multi-support': 'Document multisupport', 'Multi-support': 'Multisupport',
+    'Partition': 'Partition musicale',
+}
+
+
+def valeur_bcdi(v):
+    return VALEURS_BCDI.get(v, v)
+
+
+def langue_bcdi(langs):
+    """BCDI écrit les codes de langue en minuscules, collés à la barre : « fre/eng/ »."""
+    codes = [l.strip().lower() for l in langs if l and l.strip()]
+    return ''.join(c + '/' for c in codes)
+
+
+def fin_de_liste(v):
+    """Champ liste à une seule valeur (ISBN_N, DIVERS_N) : BCDI termine la valeur par « / »."""
+    v = (v or "").strip()
+    if not v or v.endswith('/'):
+        return v
+    return v + ' /'
+
+
+def bloc_auteur(parent, a):
+    A = E(parent, 'AUTEURS')
+    E(A, 'AUTEUR_A', a['name'])
+    m = re.match(r'^(\d{4})', a.get('dates') or '')
+    if m:
+        E(A, 'DATE_DE_NAISSANCE_A', m.group(1))
+    m = re.match(r'^\d{4}-(\d{4})$', a.get('dates') or '')
+    if m:
+        E(A, 'DATE_DE_DECES_A', m.group(1))
+    E(A, 'TYPE_AUTEUR_A', a.get('type') or 'Personne physique')
+    return A
+
 
 def _liste(n, cle, ancienne=None):
     v = n.get(cle)
@@ -544,23 +582,26 @@ def _liste(n, cle, ancienne=None):
 
 
 def to_xml(notices, date_saisie=None):
-    """Notices -> arbre MémoNotices, dans l'ordre imposé par la DTD mmnbcdi2009."""
+    """Notices -> arbre MémoNotices, dans l'ordre où BCDI écrit ses propres exports
+    (voir docs/format_memonotices.md et donnees/mmnbcdi_reel.dtd)."""
     date_saisie = date_saisie or datetime.date.today().strftime("%d/%m/%Y")
     root = etree.Element('MEMO_NOTICES')
     for n in notices:
         g_ = n.get
         ns = E(root, 'NOTICES')
         g = E(ns, 'NOTICE_GENERALE')
-        E(g, 'TYPE_DOC_N', g_('typedoc') or 'Texte imprimé')
+        E(g, 'TYPE_DOC_N', valeur_bcdi(g_('typedoc') or 'Texte imprimé'))
         if g_('cote'):
             E(g, 'COTE_N', n['cote'])
         if g_('edition'):
             E(g, 'EDITION_N', n['edition'])
-        E(g, 'ISBN_N', n['isbn'])
+        E(g, 'ISBN_N', fin_de_liste(n['isbn']))
         pubs = g_('pubs') or []
         if pubs:
             E(g, 'EDITEURS_N', multi(pubs))
-            ed = E(g, 'EDITEURS'); E(ed, 'EDITEUR_E', pubs[0])
+            # un bloc EDITEURS complet par éditeur, dans l'ordre de EDITEURS_N
+            for p in pubs:
+                ed = E(g, 'EDITEURS'); E(ed, 'EDITEUR_E', p)
         if g_('no_normalise'):
             E(g, 'NO_NORMALISE_N', n['no_normalise'])
         code_barre = g_('code_barre', n['isbn'])
@@ -579,11 +620,11 @@ def to_xml(notices, date_saisie=None):
         if g_('cout'):
             E(g, 'COUT_N', n['cout'])
         E(g, 'TYPE_NOTICE_N', g_('type_notice') or 'Notice générale')
-        E(g, 'SUPPORT_N', g_('support') or 'Livre')
+        E(g, 'SUPPORT_N', valeur_bcdi(g_('support') or 'Livre'))
         if g_('standard'):
             E(g, 'STANDARD_N', n['standard'])
         if g_('langs'):
-            E(g, 'LANGUE_N', multi(n['langs'][:5]))
+            E(g, 'LANGUE_N', langue_bcdi(n['langs'][:5]))
         E(g, 'TITRE_N', n['title'])
         E(g, 'SIGNIFICATIF_N', g_('significatif') or 'Oui')
         E(g, 'CATALOGUE_N', g_('catalogue') or 'Oui')
@@ -591,15 +632,10 @@ def to_xml(notices, date_saisie=None):
         auts = g_('auts') or []
         if auts:
             E(g, 'AUTEURS_N', multi([a['name'] for a in auts]))
-            a0 = auts[0]
-            A = E(g, 'AUTEURS'); E(A, 'AUTEUR_A', a0['name'])
-            m = re.match(r'^(\d{4})', a0.get('dates') or '')
-            if m:
-                E(A, 'DATE_DE_NAISSANCE_A', m.group(1))
-            m = re.match(r'^\d{4}-(\d{4})$', a0.get('dates') or '')
-            if m:
-                E(A, 'DATE_DE_DECES_A', m.group(1))
-            E(A, 'TYPE_AUTEUR_A', a0.get('type') or 'Personne physique')
+            # un bloc AUTEURS complet par auteur, dans l'ordre de AUTEURS_N :
+            # avec un seul bloc, BCDI refuse la notice
+            for a in auts:
+                bloc_auteur(g, a)
             E(g, 'FONCTIONS_N', multi([a.get('role') or 'Auteur' for a in auts]))
         if g_('collation'):
             E(g, 'COLLATION_N', n['collation'])
@@ -633,9 +669,9 @@ def to_xml(notices, date_saisie=None):
             if g_(cle):
                 E(g, balise, multi(n[cle]))
         if g_('divers'):
-            E(g, 'DIVNOT_N', n['divers'])
+            E(g, 'DIVERS_N', fin_de_liste(n['divers']))
         if g_('date_per'):
-            E(g, 'DATE_PER_N', n['date_per'])
+            E(g, 'DATE_PEREMPTION_N', n['date_per'])
         tn = _liste(n, 'types_nature', 'tn')
         if tn:
             E(g, 'TYPES_NATURE_N', multi(tn))

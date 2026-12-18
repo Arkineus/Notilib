@@ -51,7 +51,7 @@ def main(argv=None):
         ecrire_rapport(notices, absents, args.sortie + '_rapport.csv')
         print('%d notices, %d ISBN sans notice' % (len(notices), len(absents)))
         if erreurs:
-            print('ATTENTION, fichier non conforme à la DTD :', *erreurs[:5], sep='\n  ')
+            print('ATTENTION, fichier non conforme à la structure MémoNotices de BCDI :', *erreurs[:5], sep='\n  ')
             return 1
     return 0
 

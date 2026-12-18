@@ -1,0 +1,46 @@
+<?xml version='1.0' encoding='ISO-8859-1'?>
+<MEMO_NOTICES>
+  <NOTICES>
+    <NOTICE_GENERALE>
+      <TYPE_DOC_N>Texte imprimé</TYPE_DOC_N>
+      <COTE_N>BD PAR</COTE_N>
+      <ISBN_N>9782302045293</ISBN_N>
+      <EDITEURS_N>Soleil /</EDITEURS_N>
+      <EDITEURS>
+        <EDITEUR_E>Soleil</EDITEUR_E>
+      </EDITEURS>
+      <CODE_BARRE_N>9782302045293</CODE_BARRE_N>
+      <COLLECTION_N>Paris-Saint-Germain Academy</COLLECTION_N>
+      <COLLECTIONS>
+        <COLLECTION_C>Paris-Saint-Germain Academy</COLLECTION_C>
+        <SUPPORT_C_C>Livre</SUPPORT_C_C>
+        <TYPE_C_C>Collection de livre</TYPE_C_C>
+      </COLLECTIONS>
+      <NO_COLLECTION_N>01</NO_COLLECTION_N>
+      <TYPE_NOTICE_N>Notice générale</TYPE_NOTICE_N>
+      <SUPPORT_N>Livre</SUPPORT_N>
+      <LANGUE_N>Fre /</LANGUE_N>
+      <TITRE_N>Paris-Saint-Germain Academy. T. 01. Une équipe de rêve</TITRE_N>
+      <SIGNIFICATIF_N>Oui</SIGNIFICATIF_N>
+      <CATALOGUE_N>Oui</CATALOGUE_N>
+      <TITRE_NG_N>Paris-Saint-Germain Academy. T. 01. Une équipe de rêve</TITRE_NG_N>
+      <AUTEURS_N>Mariolle, Mathieu / Bento /</AUTEURS_N>
+      <AUTEURS>
+        <AUTEUR_A>Mariolle, Mathieu</AUTEUR_A>
+        <AUTEUR_A>Bento</AUTEUR_A>
+        <DATE_DE_NAISSANCE_A>1978</DATE_DE_NAISSANCE_A>
+        <TYPE_AUTEUR_A>Personne physique</TYPE_AUTEUR_A>
+      </AUTEURS>
+      <FONCTIONS_N>Auteur / Illustrateur /</FONCTIONS_N>
+      <COLLATION_N>1 vol. (37 p.) : ill. en coul. ; 30 cm + lunettes 3D</COLLATION_N>
+      <IDENTITE_N>BNF-cb443473079</IDENTITE_N>
+      <DATE_PARUTION_N>2015</DATE_PARUTION_N>
+      <DATE_SAISIE_N>18/12/2026</DATE_SAISIE_N>
+      <LIEN_N>https://catalogue.bnf.fr/ark:/12148/cb443473079</LIEN_N>
+      <TEMPORAIRE_N>Non</TEMPORAIRE_N>
+      <NATURES_N>Bande dessinée /</NATURES_N>
+      <PUBLICS_N>Adulte /</PUBLICS_N>
+      <TYPES_NATURE_N>Fiction /</TYPES_NATURE_N>
+    </NOTICE_GENERALE>
+  </NOTICES>
+</MEMO_NOTICES>

@@ -66,10 +66,15 @@ CHAMPS = [
 ]
 TYPES = {k: t for k, _l, t in CHAMPS}
 LIBELLE = {k: l for k, l, _t in CHAMPS}
+# Valeurs des listes BCDI, relevées dans un export réel (voir docs/format_memonotices.md).
+# « Document cartographique » n'y figure pas mais reste proposé pour les atlas et cartes.
 CHOIX = {
     'type_notice': ['Notice générale'],
-    'support': ['Livre', 'Multi-support', 'Livre numérique'],
-    'typedoc': ['Texte imprimé', 'Document multi-support', 'Document cartographique', 'Partition'],
+    'support': ['Livre', 'Brochure', 'Multisupport', 'Périodique', 'DVD-vidéo', 'Disque compact',
+                'Cédérom', 'Jeu', 'Internet', 'Autre'],
+    'typedoc': ['Texte imprimé', 'Document multisupport', 'Document cartographique',
+                'Partition musicale', 'Enregistrement sonore', 'Document projeté, vidéo',
+                'Ressource électronique', 'Ressource en ligne', 'Objet 3 dimensions', 'Autre'],
 }
 
 
