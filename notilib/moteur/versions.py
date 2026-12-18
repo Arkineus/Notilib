@@ -59,32 +59,12 @@ def _completer(n, isbn):
 
 
 # ------------------------------------------------------------------ catalogues UNIMARC, sans règles
-def _titre_brut(rec):
-    f200 = R.fields(rec, '200')
-    if not f200:
-        return ''
-    t = ''
-    for code, val in f200[0][2]:
-        val = R.norm_txt(val)
-        if not val:
-            continue
-        if code == 'a':
-            t += (' ; ' if t else '') + val
-        elif code == 'e':
-            t += ' : ' + val
-        elif code in 'hi':
-            t += '. ' + val
-        elif code == 'd':
-            t += ' = ' + val
-    return t
-
-
 def depuis_unimarc(isbn, rec, source):
     n = notice_vide(isbn)
     f225 = R.fields(rec, '225')
     typedoc, support = R.doc_type(rec)
     n.update({
-        'title': _titre_brut(rec), 'auts': R.authors(rec), 'pubs': R.publishers(rec),
+        'title': R.titre_brut(rec), 'auts': R.authors(rec), 'pubs': R.publishers(rec),
         'edition': ''.join(R.sf1(f, 'a') for f in R.fields(rec, '205')), 'year': R.pub_year(rec),
         'collation': R.collation(rec), 'langs': R.langs(rec), 'resume': R.resume(rec),
         'kw': R.keywords(rec), 'typedoc': typedoc, 'support': support, 'src': source,

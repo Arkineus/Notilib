@@ -34,10 +34,10 @@ liste d'ISBN (scannés à la douchette, collés ou lus dans un fichier) en notic
    (la cote suit), saisie manuelle des livres introuvables, export, réglages du manuel.
 3. **Versions de notices** (fait) : notice Notilib proposée, versions BnF, Sudoc, Open Library
    et Google Books consultables et modifiables, présentation façon BCDI, apparence sombre.
-4. **Plan de classement personnalisable** (version 0.2) : catégories ajoutées par chaque CDI
-   (roman policier, fantastique, science-fiction, biographie… repérées d'après le genre
-   indiqué par la notice), numéro de tome sans mot ou suivi d'une virgule, numéro de tome
-   ajouté à la cote si on le souhaite (« BD DRO 1 »).
+4. **Titrage des séries et tome en cote** (version 0.2) : titre de la BnF ou du Sudoc gardé tel
+   quel, ou composé selon la structure du CDI (titre de la série ou non, ponctuation, mot du
+   tome ou aucun, numérotation, titre du tome) ; numéro de tome à la fin de la cote si on le
+   souhaite (« BD DRO 1 »).
 5. Saisie des descripteurs avec autocomplétion Motbis.
 6. Version portable pour Windows 10 et 11 et guide d'installation illustré.
 

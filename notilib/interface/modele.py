@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 
 from ..moteur import assemblage as A
+from ..moteur.reglages import LIBELLES
 
 NOTILIB = A.NOTILIB
 MANUELLE = 'Saisie manuelle'
@@ -230,7 +231,7 @@ class Modele:
         return ORANGE if n['flags'] else VERT
 
     def libelle_categorie(self, cat):
-        return self.reglages.libelle(cat)
+        return LIBELLES.get(cat, cat)
 
     def assembler(self, seulement_validees=False):
         isbns = self.chantier.isbns(validation='validee') if seulement_validees else self.chantier.isbns()
