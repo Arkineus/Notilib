@@ -122,3 +122,64 @@ def test_notice_saisie_a_la_main():
     notices, absents = assembler_lot(['9782723494274'], {}, choix=choix)
     assert absents == [] and notices[0]['cote'] == 'M DGR' and notices[0]['src'] == 'Saisie manuelle'
     assert valider(arbre_xml(notices)) == []
+
+
+# ------------------------------------------------------------------ V0.2 : titrage des séries, tome en cote
+def _rec_tome(serie, num, titre):
+    return {'ark': 'x', 'f': [['200', '1 ', [['a', titre]]], ['461', ' 0', [['t', serie], ['v', num]]]]}
+
+
+def test_titrage_compose():
+    from notilib.moteur.regles import build_title
+    rec = _rec_tome('Paris-Saint-Germain Academy', '1', 'Une équipe de rêve')
+    assert build_title(rec, 'R')[0] == 'Paris-Saint-Germain Academy. T. 01. Une équipe de rêve'
+    rg = Reglages(chiffres_tome=1, ponct_tome=', ')
+    rg.mots_tome['R'] = ''
+    assert build_title(rec, 'R', reglages=rg)[0] == 'Paris-Saint-Germain Academy. 1, Une équipe de rêve'
+    rg = Reglages(ponct_serie=' : ', ponct_tome=' : ')
+    assert build_title(rec, 'R', reglages=rg)[0] == 'Paris-Saint-Germain Academy : T. 01 : Une équipe de rêve'
+    rg = Reglages(titre_serie=False)
+    assert build_title(rec, 'R', reglages=rg)[0] == 'T. 01. Une équipe de rêve'
+    # un tome sans titre propre garde le titre de la série
+    assert build_title(_rec_tome('One Piece', '12', 'One Piece'), 'M', reglages=rg)[0] == 'One Piece. Vol. 12'
+
+
+def test_titrage_source():
+    isbn = '9782012009158'
+    n = assembler_lot([isbn], {isbn: REP[isbn]}, Reglages(titrage='source'))[0][0]
+    assert n['title'] == 'Le serment' and n['coll'] == 'Chroniques des temps obscurs'
+
+
+def test_numero_de_tome_dans_la_cote():
+    rg = Reglages()
+    assert calculer_cote('BD', titre='X', serie='Drôles', reglages=rg, tome='01')[0] == 'BD DRO'
+    rg.tome_dans_cote['BD'] = True
+    assert calculer_cote('BD', titre='X', serie='Drôles', reglages=rg, tome='01')[0] == 'BD DRO 1'
+    assert calculer_cote('BD', titre='X', serie='Drôles', reglages=rg, tome='')[0] == 'BD DRO'
+    assert calculer_cote('R', auteur='Pullman', reglages=rg, tome='02')[0] == 'R PUL'
+    rg.tome_dans_cote['R'] = True
+    isbn = '9782012009158'
+    n = assembler_lot([isbn], {isbn: REP[isbn]}, rg)[0][0]
+    assert n['cote'] == 'R PAV 5'
+
+
+def test_anciens_reglages_v01(tmp_path):
+    p = tmp_path / 'r.json'
+    p.write_text(json.dumps({'prefixes': {'R': 'RO'}, 'mots_tome': {'BD': 'Tome'}}), encoding='utf-8')
+    rg = Reglages.charger(str(p))
+    assert rg.titrage == 'compose' and rg.titre_serie and rg.ponctuation('ponct_tome') == '. '
+    assert rg.mot_tome('BD') == 'Tome' and rg.mot_tome('M') == 'Vol.' and not rg.tome_en_cote('BD')
+
+
+def test_tome_en_cote_seulement_pour_les_series():
+    rg = Reglages(); rg.tome_dans_cote = {c: True for c in rg.mots_tome}
+    isbns = list(REP)[:400]
+    for n in assembler_lot(isbns, {i: REP[i] for i in isbns}, rg)[0]:
+        avant = calculer_cote(n['cat'], n['dewey'] if n['cat'] == 'DOC' else '', n['auteur_cote'],
+                              n['titre_cote'], n['series'], Reglages())[0]
+        assert (n['cote'] != avant) == bool(n['series'] and n['tome']), n['title']
+    # documentaire en plusieurs tomes dans une collection d'éditeur : le n° de la collection ne compte pas
+    isbn = next(i for i in REP if 'Histoire du livre' in str(REP[i]) and 'triomphe' in str(REP[i]))
+    choix = {isbn: {'corrections': {'Notilib': {'auteur_cote': 'Blasselle'}}}}
+    n = assembler_lot([isbn], {isbn: REP[isbn]}, rg, choix)[0][0]
+    assert n['collno'] == '363' and n['cote'].endswith(' 2'), n['cote']

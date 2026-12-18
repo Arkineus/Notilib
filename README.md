@@ -19,10 +19,10 @@ liste d'ISBN (scannés à la douchette, collés ou lus dans un fichier) en notic
 - Aucune intelligence artificielle : ce que les catalogues ne donnent pas (descripteurs
   Motbis, Dewey manquante), la documentaliste le saisit.
 
-> **État : en développement (version 0.1.2).** Le premier logiciel fonctionne : saisie,
+> **État : en développement (version 0.2).** Le premier logiciel fonctionne : saisie,
 > recherche BnF, Sudoc, Open Library et Google Books, validation et correction des notices, export, réglages.
 > Une version portable de test est construite automatiquement à chaque modification
-> (onglet *Actions* du dépôt, fichier `Notilib-0.1.2-portable`).
+> (onglet *Actions* du dépôt, fichier `Notilib-0.2-portable`).
 
 ## Étapes du projet
 
@@ -34,8 +34,12 @@ liste d'ISBN (scannés à la douchette, collés ou lus dans un fichier) en notic
    (la cote suit), saisie manuelle des livres introuvables, export, réglages du manuel.
 3. **Versions de notices** (fait) : notice Notilib proposée, versions BnF, Sudoc, Open Library
    et Google Books consultables et modifiables, présentation façon BCDI, apparence sombre.
-4. Saisie des descripteurs avec autocomplétion Motbis.
-5. Version portable pour Windows 10 et 11 et guide d'installation illustré.
+4. **Titrage des séries et tome en cote** (version 0.2) : titre de la BnF ou du Sudoc gardé tel
+   quel, ou composé selon la structure du CDI (titre de la série ou non, ponctuation, mot du
+   tome ou aucun, numérotation, titre du tome) ; numéro de tome à la fin de la cote si on le
+   souhaite (« BD DRO 1 »).
+5. Saisie des descripteurs avec autocomplétion Motbis.
+6. Version portable pour Windows 10 et 11 et guide d'installation illustré.
 
 ## Pour les développeurs
 

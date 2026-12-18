@@ -28,6 +28,10 @@ def fenetre(qtbot, tmp_path, monkeypatch):
     from PySide6.QtCore import QStandardPaths
     QStandardPaths.setTestModeEnabled(True)
     QCoreApplication.setOrganizationName('Notilib-tests')
+    from notilib.interface.fenetre import dossier_config
+    if os.path.exists(os.path.join(dossier_config(), 'reglages.json')):   # pas de reste d'un essai précédent
+        os.remove(os.path.join(dossier_config(), 'reglages.json'))
+    QCoreApplication.setOrganizationName('Notilib-tests')
     from notilib.interface.fenetre import Fenetre
     from notilib.moteur.chantier import Chantier
     from PySide6.QtWidgets import QApplication
@@ -152,6 +156,20 @@ def test_parcours_complet(fenetre, qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr('notilib.interface.ecran_reglages.QMessageBox.information', lambda *a, **k: None)
     f.reglages._enregistrer()
     assert any(f.modele.notice(i)['cote'].startswith('RO ') for i in LOT)
+    # V0.2 : titrage des séries et numéro de tome dans la cote
+    r = f.reglages
+    r.mots_tome['R'].setCurrentText('(aucun)')
+    r.chiffres.setCurrentIndex(0)
+    r.ponct_tome.setCurrentIndex(1)
+    r.tomes_cote['T'].setCurrentIndex(1)   # ce roman a été passé en théâtre plus haut
+    assert 'À la croisée des mondes. 2, La tour des anges' in r.apercu_titre.text()
+    r._enregistrer()
+    serment = f.modele.notice('9782012009158')
+    assert serment['title'] == 'Chroniques des temps obscurs. 5, Le serment' and serment['cote'].endswith(' 5')
+    r.titrage.setCurrentIndex(1)
+    assert not r.structure.isEnabled()
+    r._enregistrer()
+    assert f.modele.notice('9782012009158')['title'] == 'Le serment'
 
     # retirer un livre du chantier depuis la validation (touche Suppr ou clic droit)
     f.nav.setCurrentRow(1)

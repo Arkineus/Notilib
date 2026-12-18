@@ -19,6 +19,11 @@ LIBELLES = {
     'DOC': 'Documentaire', 'O': 'Orientation',
 }
 
+# Titrage des séries : titre composé par Notilib, ou titre tel que donné par la BnF ou le Sudoc.
+COMPOSE, SOURCE = 'compose', 'source'
+# Ponctuations proposées entre le titre de la série et le tome, et entre le numéro et le titre du tome.
+PONCTUATIONS = ('. ', ', ', ' : ')
+
 # D'où viennent les trois lettres de la cote : nom de l'auteur, ou titre
 # (titre de la série quand il y en a une, pour les BD et les mangas).
 AUTEUR, TITRE, SERIE = 'auteur', 'titre', 'serie'
@@ -46,6 +51,15 @@ class Reglages:
     # Mot devant le numéro de tome dans le titre, par catégorie (T., Tome, Vol., Volume…).
     mots_tome: dict = field(default_factory=lambda: {c: ('Vol.' if c == 'M' else 'T.') for c in CATEGORIES})
     chiffres_tome: int = 2
+    # Titrage des séries. COMPOSE : « Titre de la série » + ponctuation + « Mot du tome » (mots_tome,
+    # vide = aucun) + numéro (chiffres_tome) + ponctuation + « Titre du tome ».
+    # SOURCE : titre propre de la notice BnF ou Sudoc, sans recomposition.
+    titrage: str = COMPOSE
+    titre_serie: bool = True          # commencer par le titre de la série
+    ponct_serie: str = '. '           # après le titre de la série
+    ponct_tome: str = '. '            # entre le numéro et le titre du tome
+    # Numéro de tome ajouté à la fin de la cote (« BD DRO 1 »), par catégorie.
+    tome_dans_cote: dict = field(default_factory=dict)
     # La notice Notilib complète les champs vides avec les autres sources (Sudoc, Open Library,
     # Google Books) et remplit Publics et Genres d'après la notice. Désactivé, elle reproduit
     # exactement le premier catalogage (sert aux tests de non-régression).
@@ -56,7 +70,16 @@ class Reglages:
     ordre_sources: list = field(default_factory=lambda: ['BnF', 'Sudoc', 'Open Library', 'Google Books'])
 
     def mot_tome(self, cat):
-        return self.mots_tome.get(cat) or 'T.'
+        """Mot devant le numéro de tome ; chaîne vide = numéro seul (« Seuls. 05 »)."""
+        m = self.mots_tome.get(cat)
+        return 'T.' if m is None else m
+
+    def ponctuation(self, nom):
+        v = getattr(self, nom)
+        return v if v in PONCTUATIONS else '. '
+
+    def tome_en_cote(self, cat):
+        return bool(self.tome_dans_cote.get(cat))
 
     # ------------------------------------------------------------------ fichier
     def vers_dict(self) -> dict:

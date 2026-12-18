@@ -277,6 +277,14 @@ def build_title(rec, cat, hints=None, reglages=None):
     if part:
         part = part[:1].upper() + part[1:]
     mot = rg.mot_tome(cat)
+    ps, pt = rg.ponctuation('ponct_serie'), rg.ponctuation('ponct_tome')
+    def tome(n):
+        return (mot + ' ' if mot else '') + fmt_num(n)
+    def avec_serie(ser, reste, dep):
+        # « Titre de la série » (si réglé ainsi) + ponct. + « Mot du tome n° » + ponct. + « Titre du tome »
+        if not rg.titre_serie and dep:
+            return reste + pt + dep
+        return ser + ps + reste + (pt + dep if dep else '')
     title_a = A[0] if A else ''
     sub = ' : '.join(lower_sub(e) for e in E)
     if series and num is None and rawv:
@@ -305,12 +313,12 @@ def build_title(rec, cat, hints=None, reglages=None):
                 ser_txt = series
                 if sub:
                     dep = (dep + ' : ' + sub) if dep else ''
-            t = '%s. %s %s' % (ser_txt, mot, fmt_num(num)) + ('. ' + dep if dep else '')
+            t = avec_serie(ser_txt, tome(num), dep)
         else:
             dep = title_a + (' : ' + sub if sub else '')
             if part:
                 dep += '. ' + part
-            t = '%s. %s %s. %s' % (series, mot, fmt_num(num), dep)
+            t = avec_serie(series, tome(num), dep)
     else:
         if series and num is None and cat in ('R', 'BD', 'M', 'C', 'T', 'P', 'A', 'VO'):
             flags.append('série sans numéro de tome')
@@ -320,14 +328,18 @@ def build_title(rec, cat, hints=None, reglages=None):
         if sub:
             t += ' : ' + sub
         if H and hnum is not None and not series:
-            t += '. %s %s' % (mot, fmt_num(hnum))
-        if part:
+            t += ps + tome(hnum)
+            if part:
+                t += pt + part
+        elif part:
             t += '. ' + part
     if D:
         t += ' = ' + ' = '.join(D)
     t = re.sub(r'\s+', ' ', t).strip()
     t = re.sub(r'\.\.+', '.', t)
     t = re.sub(r'([!?])\. ', r'\1 ', t)
+    t = re.sub(r'([!?.]), ', r'\1 ', t)
+    t = re.sub(r'\. : ', ' : ', t)
     t = re.sub(r'(?<!\.)\.$', '', t)
     return t, series, num, flags
 
@@ -416,11 +428,39 @@ NATURE = {'R': 'Roman', 'VO': 'Roman', 'C': 'Conte, fable', 'P': 'Poésie', 'T':
           'BD': 'Bande dessinée', 'M': 'Manga', 'A': 'Album', 'DOC': 'Documentaire', 'O': 'Documentaire'}
 
 # ---------------------------------------------------------------- one notice
-def calculer_cote(cat, dewey='', auteur='', titre='', serie='', reglages=None):
+def num_cote(v):
+    """Numéro de tome tel qu'il s'écrit dans une cote : sans zéros devant (« 01 » -> « 1 »)."""
+    return re.sub(r'(?<!\d)0+(?=\d)', '', str(v or '').strip())
+
+
+def titre_brut(rec):
+    """Titre propre tel que la notice le donne (zone 200), sans recomposition."""
+    f200 = fields(rec, '200')
+    if not f200:
+        return ''
+    t = ''
+    for code, val in f200[0][2]:
+        val = norm_txt(val)
+        if not val:
+            continue
+        if code == 'a':
+            t += (' ; ' if t else '') + val
+        elif code == 'e':
+            t += ' : ' + val
+        elif code in 'hi':
+            t += '. ' + val
+        elif code == 'd':
+            t += ' = ' + val
+    return t
+
+
+def calculer_cote(cat, dewey='', auteur='', titre='', serie='', reglages=None, tome=''):
     """Cote d'un livre selon les réglages du CDI.
 
     Séparée de `build` pour que l'interface la recalcule dès que la documentaliste
     change la catégorie, l'auteur principal, le titre ou l'indice Dewey.
+    `tome` : numéro du livre dans sa série, ajouté à la fin si le CDI l'a demandé
+    pour cette catégorie (« BD DRO 1 »).
     Renvoie (cote, remarques).
     """
     rg = reglages or PAR_DEFAUT
@@ -443,6 +483,8 @@ def calculer_cote(cat, dewey='', auteur='', titre='', serie='', reglages=None):
     cote = (prefix + ' ' + l3).strip() if prefix else l3
     if cat == 'DOC' and not dewey and rg.marque_sans_dewey:
         cote = rg.marque_sans_dewey + ' ' + cote
+    if tome not in (None, '') and rg.tome_en_cote(cat):
+        cote = (cote + ' ' + num_cote(tome)).strip()
     return cote, remarques
 
 
@@ -475,6 +517,8 @@ def build(isbn, rec, extra=None, hints=None, reglages=None):
         cat = extra['series_cat']
     title, series, num, tflags = build_title(rec, cat, hints, rg)
     flags += tflags
+    if rg.titrage == 'source':
+        title = titre_brut(rec) or title
     dec = rg.decimales_dewey
     d676 = [sf1(f, 'a') for f in fields(rec, '676')]
     dew = dewey2(d676[0], dec) if d676 else ''
@@ -491,7 +535,9 @@ def build(isbn, rec, extra=None, hints=None, reglages=None):
     if rg.cote_vo and cat in ('R', 'C', 'P', 'T') and L and 'Fre' not in L:
         cat = 'VO'
     titre_a = sf1(f200, 'a')
-    cote, rq = calculer_cote(cat, dew if cat == 'DOC' else '', ma['sur'] if ma else '', titre_a, series or '', rg)
+    tome_c = fmt_num(num, rg.chiffres_tome) if series and num is not None else ''
+    cote, rq = calculer_cote(cat, dew if cat == 'DOC' else '', ma['sur'] if ma else '', titre_a, series or '', rg,
+                             tome_c)
     flags += rq
     if fiction:
         coll, collno, issn = (series, fmt_num(num, rg.chiffres_tome) if num is not None else '', '') if series else (None, '', '')
@@ -510,6 +556,7 @@ def build(isbn, rec, extra=None, hints=None, reglages=None):
         'typedoc': doc_type(rec)[0], 'support': doc_type(rec)[1],
         # éléments qui servent à recalculer la cote dans l'interface
         'auteur_cote': ma['sur'] if ma else '', 'titre_cote': titre_a,
+        'tome': tome_c,   # numéro dans la série (vide hors série), pour le n° de tome en fin de cote
     }
     return n
 
@@ -682,3 +729,10 @@ def clean_tree(root):
         if el.text:
             el.text = norm_txt(el.text)
     return root
+
+
+def titre_serie_exemple(rg, cat, serie, num, titre_tome):
+    """Titre d'un tome composé selon les réglages (aperçu de l'écran Réglages)."""
+    rec = {'ark': '', 'f': [['200', '1 ', [['a', titre_tome or serie]]],
+                            ['461', ' 0', [['t', serie], ['v', str(num)]]]]}
+    return build_title(rec, cat, None, rg)[0]
