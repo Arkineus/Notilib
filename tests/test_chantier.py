@@ -169,3 +169,17 @@ def test_anciens_reglages_v01(tmp_path):
     rg = Reglages.charger(str(p))
     assert rg.titrage == 'compose' and rg.titre_serie and rg.ponctuation('ponct_tome') == '. '
     assert rg.mot_tome('BD') == 'Tome' and rg.mot_tome('M') == 'Vol.' and not rg.tome_en_cote('BD')
+
+
+def test_tome_en_cote_seulement_pour_les_series():
+    rg = Reglages(); rg.tome_dans_cote = {c: True for c in rg.mots_tome}
+    isbns = list(REP)[:400]
+    for n in assembler_lot(isbns, {i: REP[i] for i in isbns}, rg)[0]:
+        avant = calculer_cote(n['cat'], n['dewey'] if n['cat'] == 'DOC' else '', n['auteur_cote'],
+                              n['titre_cote'], n['series'], Reglages())[0]
+        assert (n['cote'] != avant) == bool(n['series'] and n['tome']), n['title']
+    # documentaire en plusieurs tomes dans une collection d'éditeur : le n° de la collection ne compte pas
+    isbn = next(i for i in REP if 'Histoire du livre' in str(REP[i]) and 'triomphe' in str(REP[i]))
+    choix = {isbn: {'corrections': {'Notilib': {'auteur_cote': 'Blasselle'}}}}
+    n = assembler_lot([isbn], {isbn: REP[isbn]}, rg, choix)[0][0]
+    assert n['collno'] == '363' and n['cote'].endswith(' 2'), n['cote']

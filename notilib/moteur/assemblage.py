@@ -181,6 +181,17 @@ def auteur(nom, fonction='Auteur', collectivite=False):
 
 
 # ------------------------------------------------------------------ corrections manuelles
+def _tome(n, corrections):
+    """Numéro de tome pour la cote : seulement pour un livre d'une série. Le n° de collection
+    ne compte que s'il est celui de la série (fictions, saisie manuelle) : pour un documentaire,
+    c'est le numéro dans la collection de l'éditeur (« Découvertes Gallimard 363 »)."""
+    if not n.get('series'):
+        return ''
+    if n.get('coll') == n.get('series') and ('collno' in corrections or n.get('src') == 'Saisie manuelle'):
+        return n.get('collno', '')
+    return n.get('tome', '')
+
+
 def appliquer_corrections(n, corrections, reglages=None):
     """Applique les valeurs saisies à la main. Une valeur corrigée n'est jamais écrasée :
     elle est réappliquée à chaque recalcul. Recalcule la cote si un champ qui la
@@ -211,7 +222,7 @@ def appliquer_corrections(n, corrections, reglages=None):
     if selon_plan and (manuelle or CHAMPS_COTE & set(corrections)) and 'cote' not in corrections:
         n['cote'], _ = R.calculer_cote(n['cat'], n.get('dewey', '') if n['cat'] == 'DOC' else '',
                                        n.get('auteur_cote', ''), n.get('titre_cote', ''),
-                                       n.get('series', ''), rg, n.get('collno', '') if n.get('series') else '')
+                                       n.get('series', ''), rg, _tome(n, corrections))
     n['corrige'] = sorted(set(corrections) & set(CHAMPS_MODIFIABLES))
     return n
 

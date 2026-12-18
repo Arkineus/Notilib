@@ -556,6 +556,7 @@ def build(isbn, rec, extra=None, hints=None, reglages=None):
         'typedoc': doc_type(rec)[0], 'support': doc_type(rec)[1],
         # éléments qui servent à recalculer la cote dans l'interface
         'auteur_cote': ma['sur'] if ma else '', 'titre_cote': titre_a,
+        'tome': tome_c,   # numéro dans la série (vide hors série), pour le n° de tome en fin de cote
     }
     return n
 
