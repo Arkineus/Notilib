@@ -277,6 +277,9 @@ def build_title(rec, cat, hints=None, reglages=None):
     if part:
         part = part[:1].upper() + part[1:]
     mot = rg.mot_tome(cat)
+    sep = rg.sep_tome()
+    def tome(n):
+        return (mot + ' ' if mot else '') + fmt_num(n)
     title_a = A[0] if A else ''
     sub = ' : '.join(lower_sub(e) for e in E)
     if series and num is None and rawv:
@@ -305,14 +308,14 @@ def build_title(rec, cat, hints=None, reglages=None):
                 ser_txt = series
                 if sub:
                     dep = (dep + ' : ' + sub) if dep else ''
-            t = '%s. %s %s' % (ser_txt, mot, fmt_num(num)) + ('. ' + dep if dep else '')
+            t = '%s. %s' % (ser_txt, tome(num)) + (sep + dep if dep else '')
         else:
             dep = title_a + (' : ' + sub if sub else '')
             if part:
                 dep += '. ' + part
-            t = '%s. %s %s. %s' % (series, mot, fmt_num(num), dep)
+            t = '%s. %s%s%s' % (series, tome(num), sep, dep)
     else:
-        if series and num is None and cat in ('R', 'BD', 'M', 'C', 'T', 'P', 'A', 'VO'):
+        if series and num is None and rg.famille(cat) in ('R', 'BD', 'M', 'C', 'T', 'P', 'A', 'VO'):
             flags.append('série sans numéro de tome')
         t = ' ; '.join(A[:1] + C) if C else title_a
         if len(A) > 1:
@@ -320,14 +323,17 @@ def build_title(rec, cat, hints=None, reglages=None):
         if sub:
             t += ' : ' + sub
         if H and hnum is not None and not series:
-            t += '. %s %s' % (mot, fmt_num(hnum))
-        if part:
+            t += '. ' + tome(hnum)
+            if part:
+                t += sep + part
+        elif part:
             t += '. ' + part
     if D:
         t += ' = ' + ' = '.join(D)
     t = re.sub(r'\s+', ' ', t).strip()
     t = re.sub(r'\.\.+', '.', t)
     t = re.sub(r'([!?])\. ', r'\1 ', t)
+    t = re.sub(r'([!?.]), ', r'\1 ', t)
     t = re.sub(r'(?<!\.)\.$', '', t)
     return t, series, num, flags
 
@@ -416,17 +422,39 @@ NATURE = {'R': 'Roman', 'VO': 'Roman', 'C': 'Conte, fable', 'P': 'Poésie', 'T':
           'BD': 'Bande dessinée', 'M': 'Manga', 'A': 'Album', 'DOC': 'Documentaire', 'O': 'Documentaire'}
 
 # ---------------------------------------------------------------- one notice
-def calculer_cote(cat, dewey='', auteur='', titre='', serie='', reglages=None):
+def num_cote(v):
+    """Numéro de tome tel qu'il s'écrit dans une cote : sans zéros devant (« 01 » -> « 1 »)."""
+    v = str(v or '').strip()
+    return re.sub(r'(?<!\d)0+(?=\d)', '', v)
+
+
+def textes_genre(rec):
+    """Mentions qui disent le genre d'un livre : forme/genre (608), sujets (606) et nom de la
+    collection (225, « Folio. Policier »). Sert à ranger les livres dans les catégories
+    personnalisées du CDI."""
+    out = []
+    for tag in ('608', '606'):
+        for f in fields(rec, tag):
+            out += sf(f, 'a')
+    for f in fields(rec, '225'):
+        out.append(' '.join(sf(f, 'a') + sf(f, 'i')))
+    return [x for x in out if x]
+
+
+def calculer_cote(cat, dewey='', auteur='', titre='', serie='', reglages=None, tome=''):
     """Cote d'un livre selon les réglages du CDI.
 
     Séparée de `build` pour que l'interface la recalcule dès que la documentaliste
     change la catégorie, l'auteur principal, le titre ou l'indice Dewey.
+    `tome` : numéro du livre dans sa série, ajouté à la fin si le CDI l'a demandé
+    pour cette catégorie (« BD DRO 1 »).
     Renvoie (cote, remarques).
     """
     rg = reglages or PAR_DEFAUT
     remarques = []
     n = rg.nb_lettres
-    origine = rg.lettres_depuis.get(cat, AUTEUR)
+    fam = rg.famille(cat)
+    origine = rg.origine_lettres(cat)
     if origine == SERIE:
         l3 = lettres(serie or titre, n)
     elif origine == TITRE:
@@ -436,13 +464,15 @@ def calculer_cote(cat, dewey='', auteur='', titre='', serie='', reglages=None):
         if not l3:
             l3 = lettres(titre, n)
             remarques.append('pas d\'auteur principal : lettres du titre')
-    if cat == 'DOC':
-        prefix = rg.prefixes.get('DOC') or dewey
+    if fam == 'DOC':
+        prefix = rg.prefixe(cat) or dewey
     else:
-        prefix = rg.prefixes.get(cat, cat)
+        prefix = rg.prefixe(cat)
     cote = (prefix + ' ' + l3).strip() if prefix else l3
-    if cat == 'DOC' and not dewey and rg.marque_sans_dewey:
+    if fam == 'DOC' and not dewey and rg.marque_sans_dewey:
         cote = rg.marque_sans_dewey + ' ' + cote
+    if tome not in (None, '') and rg.tome_en_cote(cat):
+        cote = (cote + ' ' + num_cote(tome)).strip()
     return cote, remarques
 
 
@@ -473,25 +503,35 @@ def build(isbn, rec, extra=None, hints=None, reglages=None):
         flags[:] = [f for f in flags if not f.startswith('catégorie')]
         flags.append('catégorie alignée sur les autres tomes de la série (%s)' % extra['series_cat'])
         cat = extra['series_cat']
+    ser0, _, _ = series_info(rec)
+    genres = textes_genre(rec) + list(extra.get('genres') or [])
+    if ser0:
+        genres += (hints or {}).get('genres_serie', {}).get(skey(ser0), [])
+    cat = rg.categorie_precise(cat, genres)
     title, series, num, tflags = build_title(rec, cat, hints, rg)
     flags += tflags
     dec = rg.decimales_dewey
     d676 = [sf1(f, 'a') for f in fields(rec, '676')]
     dew = dewey2(d676[0], dec) if d676 else ''
     dew_src = 'BnF' if dew else ''
-    if cat == 'DOC' and not dew and extra.get('dewey'):
+    fam = rg.famille(cat)
+    if fam == 'DOC' and not dew and extra.get('dewey'):
         dew, dew_src = dewey2(extra['dewey'], dec), 'Sudoc'
-    if cat == 'DOC' and not dew:
+    if fam == 'DOC' and not dew:
         c686 = [sf1(f, 'a').strip() for f in fields(rec, '686')]
         c = next((x for x in c686 if re.match(r'^\d{3}$', x) and x[0] != '8'), '')
         flags.append('Dewey absente : cote à compléter' + (' (cadre de classement BnF : %s)' % c if c else ''))
-    if cat == 'DOC' and rg.dewey_orientation and dew.startswith(rg.dewey_orientation):
-        cat = 'O'
-    fiction = cat in ('R', 'C', 'P', 'T', 'BD', 'M', 'A')
-    if rg.cote_vo and cat in ('R', 'C', 'P', 'T') and L and 'Fre' not in L:
-        cat = 'VO'
+    if fam == 'DOC' and rg.dewey_orientation and dew.startswith(rg.dewey_orientation):
+        cat = fam = 'O'
+        cat = rg.categorie_precise(cat, genres)
+    fiction = fam in ('R', 'C', 'P', 'T', 'BD', 'M', 'A')
+    if rg.cote_vo and fam in ('R', 'C', 'P', 'T') and L and 'Fre' not in L:
+        cat = fam = 'VO'
+        cat = rg.categorie_precise(cat, genres)
     titre_a = sf1(f200, 'a')
-    cote, rq = calculer_cote(cat, dew if cat == 'DOC' else '', ma['sur'] if ma else '', titre_a, series or '', rg)
+    tome_c = num if (series and num is not None) else ''
+    cote, rq = calculer_cote(cat, dew if fam == 'DOC' else '', ma['sur'] if ma else '', titre_a, series or '', rg,
+                             fmt_num(tome_c, rg.chiffres_tome) if tome_c != '' else '')
     flags += rq
     if fiction:
         coll, collno, issn = (series, fmt_num(num, rg.chiffres_tome) if num is not None else '', '') if series else (None, '', '')
@@ -504,8 +544,8 @@ def build(isbn, rec, extra=None, hints=None, reglages=None):
         'isbn': isbn, 'cat': cat, 'cote': cote, 'title': title, 'edition': ed, 'pubs': pubs,
         'coll': coll, 'collno': collno, 'issn': issn, 'langs': L, 'auts': auts,
         'collation': collation(rec), 'year': pub_year(rec), 'resume': resume(rec),
-        'kw': keywords(rec), 'dewey': dew if cat in ('DOC', 'O') else '', 'dew_src': dew_src,
-        'nature': NATURE.get(cat, ''), 'tn': 'Fiction' if fiction or cat == 'VO' else 'Documentaire',
+        'kw': keywords(rec), 'dewey': dew if fam in ('DOC', 'O') else '', 'dew_src': dew_src,
+        'nature': NATURE.get(fam, ''), 'tn': 'Fiction' if fiction or fam == 'VO' else 'Documentaire',
         'ark': ark, 'flags': flags, 'series': series or '',
         'typedoc': doc_type(rec)[0], 'support': doc_type(rec)[1],
         # éléments qui servent à recalculer la cote dans l'interface

@@ -1,5 +1,6 @@
 """Essai de l'interface sans écran (Qt « offscreen ») : saisie, recherche, validation, export."""
 import os
+import re
 import sys
 
 import pytest
@@ -27,6 +28,10 @@ def fenetre(qtbot, tmp_path, monkeypatch):
     monkeypatch.setitem(recherche.SOURCES, 'Google Books', lambda c, i, k='': {'texte': ''})
     from PySide6.QtCore import QStandardPaths
     QStandardPaths.setTestModeEnabled(True)
+    QCoreApplication.setOrganizationName('Notilib-tests')
+    from notilib.interface.fenetre import dossier_config
+    if os.path.exists(os.path.join(dossier_config(), 'reglages.json')):   # pas de reste d'un essai précédent
+        os.remove(os.path.join(dossier_config(), 'reglages.json'))
     QCoreApplication.setOrganizationName('Notilib-tests')
     from notilib.interface.fenetre import Fenetre
     from notilib.moteur.chantier import Chantier
@@ -147,11 +152,39 @@ def test_parcours_complet(fenetre, qtbot, tmp_path, monkeypatch):
 
     f.nav.setCurrentRow(3)
     capture(f, '4_reglages')
-    f.reglages.prefixes['R'].setText('RO')
-    f.reglages._enregistrer_sans_message = True
+    r = f.reglages
+    r.ligne('R')['prefixe'].setText('RO')
     monkeypatch.setattr('notilib.interface.ecran_reglages.QMessageBox.information', lambda *a, **k: None)
-    f.reglages._enregistrer()
+    r._enregistrer()
     assert any(f.modele.notice(i)['cote'].startswith('RO ') for i in LOT)
+    # V0.2 : numéro sans mot, virgule, n° de tome dans la cote, nouvelle catégorie
+    assert {'R-FAN', 'R-POL', 'R-SF', 'R-BIO'} <= {l['cle'] for l in r.lignes}
+    r.ligne('M')['mot'].setCurrentText('(aucun)')
+    r.ligne('M')['tome'].setCurrentIndex(1)
+    r.separateur.setCurrentIndex(1)
+    assert 'One Piece. 12' in r.apercu.text() and 'T. 05, La disparition' in r.apercu.text()
+    r.table.selectRow(next(i for i, l in enumerate(r.lignes) if l['cle'] == 'R'))
+    r._ajouter_categorie()
+    nouv = r.lignes[r._ligne_choisie()]
+    assert nouv['perso'] and nouv['famille'].currentData() == 'R'
+    r.table.item(r._ligne_choisie(), 0).setText('Roman historique')
+    nouv['prefixe'].setText('RH')
+    r._enregistrer()
+    rg = f.modele.reglages
+    assert rg.libelle(nouv['cle']) == 'Roman historique' and rg.prefixe(nouv['cle']) == 'RH'
+    assert rg.mot_tome('M') == '' and rg.tome_en_cote('M') and rg.sep_tome() == ', '
+    series = [f.modele.notice(i)['title'] for i in LOT if 'T. 0' in f.modele.notice(i)['title']]
+    assert series and all(re.search(r'T\. 0\d, ', t) for t in series), series
+    f.modele.corriger('9782723494274', 'collno', '07')   # manga saisi à la main : n° de tome dans la cote
+    assert f.modele.notice('9782723494274')['cote'] == 'M DGR 7'
+    f.nav.setCurrentRow(1)
+    combo = v.editeurs['cat']
+    assert combo.findData(nouv['cle']) > 0 and combo.findData('R-POL') > 0
+    f.nav.setCurrentRow(3)
+    r.table.selectRow(next(i for i, l in enumerate(r.lignes) if l['cle'] == nouv['cle']))
+    r._supprimer_categorie()
+    r._enregistrer()
+    assert f.modele.reglages.perso(nouv['cle']) is None
 
     # retirer un livre du chantier depuis la validation (touche Suppr ou clic droit)
     f.nav.setCurrentRow(1)

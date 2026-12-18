@@ -30,7 +30,7 @@ CHAMPS_MODIFIABLES = ('cat', 'cote', 'title', 'edition', 'pubs', 'coll', 'collno
                       'standard', 'natures', 'types_nature', 'disciplines', 'niveaux', 'publics',
                       'genres', 'centres', 'divers', 'date_per')
 # Changer l'un de ces champs fait recalculer la cote (sauf si la cote a été saisie à la main).
-CHAMPS_COTE = {'cat', 'dewey', 'auteur_cote', 'titre_cote', 'series'}
+CHAMPS_COTE = {'cat', 'dewey', 'auteur_cote', 'titre_cote', 'series', 'collno'}
 
 
 # ------------------------------------------------------------------ choix de l'enregistrement
@@ -70,7 +70,8 @@ def indices_series(isbns, versions):
     """
     stats = collections.defaultdict(lambda: {'forms': collections.Counter(),
                                              'cats': collections.Counter(),
-                                             'e': collections.Counter()})
+                                             'e': collections.Counter(),
+                                             'genres': []})
     for isbn in isbns:
         v = versions.get(isbn, {})
         for source in ('BnF', 'Sudoc'):
@@ -89,12 +90,15 @@ def indices_series(isbns, versions):
                 c, _ = R.classify(rec, isbn)
                 if c and source == 'BnF':
                     st['cats'][c] += 1
+                st['genres'] += [g for g in R.textes_genre(rec) if g not in st['genres']]
                 if R.skey(A) == R.skey(ser):
                     for e in R.sf(f200[0], 'e')[:1]:
                         st['e'][R.skey(e)] += 1
             break
     hints = {'canon': {k: v['forms'].most_common(1)[0][0] for k, v in stats.items()},
-             'repeated_e': {k + '|' + e for k, v in stats.items() for e, c in v['e'].items() if c >= 2}}
+             'repeated_e': {k + '|' + e for k, v in stats.items() for e, c in v['e'].items() if c >= 2},
+             # mentions de genre de tous les tomes : une série reste entière dans sa catégorie personnalisée
+             'genres_serie': {k: v['genres'] for k, v in stats.items() if v['genres']}}
     series_cat = {k: v['cats'].most_common(1)[0][0] for k, v in stats.items() if v['cats']}
     return hints, series_cat
 
@@ -105,6 +109,7 @@ def notice_unimarc(isbn, rec, source, autres, hints, series_cat, rg):
     extra = {}
     sud = autres.get('Sudoc') if source == 'BnF' else None
     if sud is not None:
+        extra['genres'] = R.textes_genre(sud)
         cat, _ = R.classify(rec, isbn)
         if cat is None:
             cat2, _ = R.classify(_fusion_pour_categorie(rec, sud), isbn)
@@ -194,24 +199,25 @@ def appliquer_corrections(n, corrections, reglages=None):
             n[champ] = valeur
     manuelle = n.get('src') == 'Saisie manuelle'
     if manuelle:
-        if 'series' not in corrections and n.get('coll') and n.get('cat') in ('R', 'VO', 'C', 'P', 'T', 'BD', 'M', 'A'):
+        if 'series' not in corrections and n.get('coll') and rg.famille(n.get('cat')) in ('R', 'VO', 'C', 'P', 'T', 'BD', 'M', 'A'):
             n['series'] = n['coll']
         if 'titre_cote' not in corrections:
             n['titre_cote'] = n.get('title') or ''
         if 'auteur_cote' not in corrections and n.get('auts'):
             n['auteur_cote'] = n['auts'][0].get('sur', '')
     selon_plan = n.get('src') in (NOTILIB, 'Saisie manuelle')
+    fam = rg.famille(n.get('cat'))
     if 'cat' in corrections and selon_plan:
-        n['nature'] = R.NATURE.get(n['cat'], '')
-        n['tn'] = 'Documentaire' if n['cat'] in ('DOC', 'O') else 'Fiction'
+        n['nature'] = R.NATURE.get(fam, '')
+        n['tn'] = 'Documentaire' if fam in ('DOC', 'O') else 'Fiction'
         if 'natures' not in corrections:
             n['natures'] = [n['nature']] if n['nature'] else []
         if 'types_nature' not in corrections:
             n['types_nature'] = [n['tn']]
     if selon_plan and (manuelle or CHAMPS_COTE & set(corrections)) and 'cote' not in corrections:
-        n['cote'], _ = R.calculer_cote(n['cat'], n.get('dewey', '') if n['cat'] == 'DOC' else '',
+        n['cote'], _ = R.calculer_cote(n['cat'], n.get('dewey', '') if fam == 'DOC' else '',
                                        n.get('auteur_cote', ''), n.get('titre_cote', ''),
-                                       n.get('series', ''), rg)
+                                       n.get('series', ''), rg, n.get('collno', '') if n.get('series') else '')
     n['corrige'] = sorted(set(corrections) & set(CHAMPS_MODIFIABLES))
     return n
 

@@ -122,3 +122,75 @@ def test_notice_saisie_a_la_main():
     notices, absents = assembler_lot(['9782723494274'], {}, choix=choix)
     assert absents == [] and notices[0]['cote'] == 'M DGR' and notices[0]['src'] == 'Saisie manuelle'
     assert valider(arbre_xml(notices)) == []
+
+
+# ------------------------------------------------------------------ V0.2
+def _rec_tome(serie, num, titre):
+    return {'ark': 'x', 'f': [['200', '1 ', [['a', titre]]], ['461', ' 0', [['t', serie], ['v', num]]]]}
+
+
+def test_titre_numero_sans_mot_et_virgule():
+    from notilib.moteur.regles import build_title
+    rec = _rec_tome('Paris-Saint-Germain Academy', '1', 'Une équipe de rêve')
+    rg = Reglages(chiffres_tome=1, separateur_tome=', ')
+    rg.mots_tome['R'] = ''
+    assert build_title(rec, 'R', reglages=rg)[0] == 'Paris-Saint-Germain Academy. 1, Une équipe de rêve'
+    assert build_title(rec, 'R')[0] == 'Paris-Saint-Germain Academy. T. 01. Une équipe de rêve'
+
+
+def test_numero_de_tome_dans_la_cote():
+    rg = Reglages()
+    assert calculer_cote('BD', auteur='Drouin', titre='X', serie='Drôles', reglages=rg, tome='01')[0] == 'BD DRO'
+    rg.tome_dans_cote['BD'] = True
+    assert calculer_cote('BD', titre='X', serie='Drôles', reglages=rg, tome='01')[0] == 'BD DRO 1'
+    assert calculer_cote('BD', titre='X', serie='Drôles', reglages=rg, tome='')[0] == 'BD DRO'
+    assert calculer_cote('R', auteur='Pullman', reglages=rg, tome='02')[0] == 'R PUL'
+    # dans un lot : le manga (série) reçoit son numéro, la notice est inchangée sinon
+    rg.tome_dans_cote['M'] = True
+    isbn = '9782070538515'
+    n = assembler_lot([isbn], {isbn: REP[isbn]}, rg)[0][0]
+    if n['collno']:
+        assert n['cote'].endswith(' ' + n['collno'].lstrip('0')) == (rg.famille(n['cat']) in ('BD', 'M'))
+
+
+def test_categories_personnalisees():
+    rg = Reglages()
+    assert [c for c, _ in rg.categories()][:5] == ['R', 'R-FAN', 'R-POL', 'R-SF', 'R-BIO']
+    assert rg.categorie_precise('R', ['Romans policiers']) == 'R-POL'
+    assert rg.categorie_precise('R', ['Science-fiction']) == 'R-SF'
+    assert rg.categorie_precise('R', ['Récits personnels']) == 'R-BIO'
+    assert rg.categorie_precise('BD', ['Romans policiers']) == 'BD'   # pas de variante BD
+    assert rg.categorie_precise('R', ['Romans']) == 'R'
+    assert rg.categorie_precise('R', ['Autobiographies']) == 'R-BIO'
+    rg.categories_perso.append({'cle': 'R-1', 'libelle': 'Roman historique', 'famille': 'R',
+                                'mots': ['roman historique']})
+    assert rg.categorie_precise('R', ['Romans historiques']) == 'R-1'
+    assert rg.categorie_precise('R', ['Histoire', 'Romans']) == 'R'
+    # par défaut, préfixe et mot de tome hérités de la famille : cote inchangée
+    assert rg.prefixe('R-FAN') == 'R' and rg.mot_tome('R-FAN') == 'T.'
+    assert calculer_cote('R-POL', auteur='Leblanc', reglages=rg)[0] == 'R LEB'
+    rg.prefixes['R-POL'] = 'RP'
+    assert calculer_cote('R-POL', auteur='Leblanc', reglages=rg)[0] == 'RP LEB'
+    # une catégorie supprimée retombe sur « Roman »
+    assert rg.famille('R-XYZ') == 'R' and rg.libelle('R-XYZ') == 'R-XYZ'
+
+
+def test_categories_perso_dans_un_lot():
+    isbns = list(REP)[:400]
+    rg = Reglages()
+    rg.prefixes['R-FAN'] = 'RF'
+    notices, _ = assembler_lot(isbns, {i: REP[i] for i in isbns}, rg)
+    fan = [n for n in notices if n['cat'] == 'R-FAN']
+    assert fan and all(n['cote'].startswith('RF ') and n['nature'] == 'Roman' and n['tn'] == 'Fiction' for n in fan)
+    assert valider(arbre_xml(notices)) == []
+
+
+def test_anciens_reglages_recoivent_les_categories_par_defaut(tmp_path):
+    p = tmp_path / 'r.json'
+    p.write_text(json.dumps({'prefixes': {'R': 'RO'}, 'mots_tome': {'BD': 'Tome'}}), encoding='utf-8')
+    rg = Reglages.charger(str(p))
+    assert rg.perso('R-FAN') and rg.prefixe('R-FAN') == 'RO' and rg.sep_tome() == '. '
+    assert rg.mot_tome('BD') == 'Tome' and not rg.tome_en_cote('BD')
+    rg.categories_perso = []
+    rg.enregistrer(str(p))
+    assert Reglages.charger(str(p)).categories_perso == []

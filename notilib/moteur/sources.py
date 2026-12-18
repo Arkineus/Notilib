@@ -8,7 +8,7 @@ import hashlib, html, json, os, re, sys, time, unicodedata
 import urllib.request, urllib.parse, urllib.error
 from lxml import etree
 
-UA = 'Notilib/0.1.2 (logiciel libre de catalogage pour CDI; +https://github.com/Arkineus/notilib)'
+UA = 'Notilib/0.2 (logiciel libre de catalogage pour CDI; +https://github.com/Arkineus/notilib)'
 DOMAINES = {
     'bnf': 'catalogue.bnf.fr',
     'sudoc': 'www.sudoc.fr',

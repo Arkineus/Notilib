@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QGridLayout
                                QPushButton, QScrollArea, QSplitter, QTabWidget, QToolButton, QVBoxLayout,
                                QWidget)
 
-from ..moteur.reglages import CATEGORIES, LIBELLES
+from ..moteur.reglages import CATEGORIES, Reglages
 from . import modele as M
 from .commun import LEGENDE, carte, pastille, principal, titre_ecran
 from .theme import repolir
@@ -225,9 +225,7 @@ class EcranValidation(QWidget):
         typ = M.TYPES.get(cle, 'liste' if cle == 'fonctions' else 'ligne')
         if typ == 'categorie':
             w = QComboBox()
-            w.addItem('—', '')
-            for c in CATEGORIES:
-                w.addItem(LIBELLES[c], c)
+            self._remplir_categories(w, '')
             w.activated.connect(lambda _i, k=cle: self._enregistrer(k))
         elif typ == 'ouinon':
             w = QComboBox()
@@ -293,6 +291,21 @@ class EcranValidation(QWidget):
         defil.setFrameShape(QFrame.NoFrame)
         defil.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         return defil
+
+    def _remplir_categories(self, w, cat):
+        """Catégories du plan de classement (celles ajoutées par le CDI comprises),
+        décalées sous leur famille."""
+        rg = self.modele.reglages if getattr(self, 'modele', None) else Reglages()
+        items = [('—', '')] + [(lib if c in CATEGORIES else '    ' + lib, c) for c, lib in rg.categories()]
+        if cat and cat not in [c for _l, c in items]:
+            items.append((rg.libelle(cat) + ' (supprimée des réglages)', cat))
+        if [(w.itemText(i), w.itemData(i)) for i in range(w.count())] == items:
+            return
+        w.blockSignals(True)
+        w.clear()
+        for lib, c in items:
+            w.addItem(lib, c)
+        w.blockSignals(False)
 
     # -------------------------------------------------------------- liste
     def charger(self, modele):
@@ -537,6 +550,8 @@ class EcranValidation(QWidget):
                 w.setPlainText('\n'.join(a['name'] for a in auts))
                 self.editeurs['fonctions'].setPlainText('\n'.join(a.get('role') or 'Auteur' for a in auts))
             elif M.TYPES[cle] in ('categorie', 'ouinon'):
+                if M.TYPES[cle] == 'categorie':
+                    self._remplir_categories(w, n.get(cle) or '')
                 _ecrire(w, n.get(cle) or '')
             else:
                 _ecrire(w, M.vers_texte(cle, n.get(cle)))
