@@ -137,6 +137,7 @@ class Fenetre(QMainWindow):
         self.saisie.pause_recherche.connect(self.recherche.pause)
         self.saisie.livres_changes.connect(self._livres_changes)
         self.validation.etats_changes.connect(self._maj_statut)
+        self.validation.livres_changes.connect(self._livres_retires)
         self.reglages.reglages_changes.connect(self._reglages_changes)
         self.reglages.apparence_changee.connect(self._apparence)
         self.recherche.progres.connect(self._progres)
@@ -259,6 +260,11 @@ class Fenetre(QMainWindow):
             c['total'], c['recherches_faites'], c['validee']))
 
     def _livres_changes(self):
+        self._maj_statut()
+
+    def _livres_retires(self):
+        """Des livres ont été retirés depuis l'écran de validation."""
+        self.saisie.rafraichir()
         self._maj_statut()
 
     # -------------------------------------------------------------- recherche

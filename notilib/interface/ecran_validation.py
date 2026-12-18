@@ -12,7 +12,7 @@ main apparaissent en bleu. Les corrections sont enregistrées dès qu'on quitte 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit,
                                QPushButton, QScrollArea, QSplitter, QTabWidget, QToolButton, QVBoxLayout,
@@ -98,6 +98,7 @@ def _ecrire(w, texte):
 
 class EcranValidation(QWidget):
     etats_changes = Signal()
+    livres_changes = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -121,26 +122,38 @@ class EcranValidation(QWidget):
         self.liste.setObjectName('livres')
         self.liste.setUniformItemSizes(True)
         self.liste.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        self.liste.setToolTip('Ctrl+clic ou Maj+clic pour sélectionner plusieurs livres')
+        self.liste.setToolTip('Ctrl+clic ou Maj+clic pour sélectionner plusieurs livres, '
+                              'Ctrl+A pour tous ; clic droit pour agir sur la sélection')
         self.liste.currentItemChanged.connect(self._choisi)
         self.liste.itemSelectionChanged.connect(self._maj_groupe)
-        # validation de plusieurs livres d'un coup
+        # actions sur plusieurs livres : bouton sous la liste et clic droit
+        self.a_selection = QAction('Valider la sélection', self)
+        self.a_selection.triggered.connect(lambda: self._valider_groupe('selection'))
+        self.a_rouvrir_sel = QAction('Remettre la sélection à valider', self)
+        self.a_rouvrir_sel.triggered.connect(lambda: self._valider_groupe('selection', 'a_valider'))
+        self.a_retirer = QAction('Retirer la sélection du chantier…', self)
+        self.a_retirer.setShortcut(QKeySequence.Delete)
+        self.a_retirer.setShortcutContext(Qt.WidgetShortcut)
+        self.a_retirer.triggered.connect(lambda: self._retirer())
+        self.liste.addAction(self.a_retirer)
+        self.liste.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.liste.customContextMenuRequested.connect(self._menu_liste)
         self.b_groupe = QToolButton()
-        self.b_groupe.setText('Valider plusieurs livres')
+        self.b_groupe.setText('Plusieurs livres…')
+        self.b_groupe.setToolTip('Valider, remettre à valider ou retirer plusieurs livres d\'un coup')
         self.b_groupe.setPopupMode(QToolButton.InstantPopup)
         self.b_groupe.setToolButtonStyle(Qt.ToolButtonTextOnly)
         self.b_groupe.setSizePolicy(self.filtre.sizePolicy())
         menu = QMenu(self.b_groupe)
-        self.a_selection = menu.addAction('Valider les livres sélectionnés',
-                                          lambda: self._valider_groupe('selection'))
-        self.a_affiches = menu.addAction('Valider tous les livres de la liste affichée',
-                                         lambda: self._valider_groupe('affiches'))
+        menu.addActions([self.a_selection, self.a_rouvrir_sel, self.a_retirer])
+        menu.addSeparator()
+        menu.addAction('Valider tous les livres de la liste affichée', lambda: self._valider_groupe('affiches'))
+        menu.addAction('Remettre tous les livres de la liste affichée à valider',
+                       lambda: self._valider_groupe('affiches', 'a_valider'))
         menu.addSeparator()
         menu.addAction('Valider les livres sans remarque (vert)', lambda: self._valider_groupe('verts'))
         menu.addAction('Valider tout sauf les incomplets (vert et orange)',
                        lambda: self._valider_groupe('complets'))
-        menu.addSeparator()
-        menu.addAction('Remettre la sélection à valider', lambda: self._valider_groupe('selection', 'a_valider'))
         self.b_groupe.setMenu(menu)
         gauche = QWidget()
         lg = QVBoxLayout(gauche); lg.setContentsMargins(0, 0, 0, 0)
@@ -177,7 +190,7 @@ class EcranValidation(QWidget):
         self.b_revoir = QPushButton('À revoir plus tard')
         self.b_revoir.clicked.connect(lambda: self._marquer('a_revoir'))
         self.b_rouvrir = QPushButton('Remettre à valider')
-        self.b_rouvrir.clicked.connect(lambda: self._marquer('a_valider', suivant=False))
+        self.b_rouvrir.clicked.connect(self._rouvrir)
         QShortcut(QKeySequence('Ctrl+Return'), self, activated=self.b_valider.click)
         QShortcut(QKeySequence('Ctrl+Enter'), self, activated=self.b_valider.click)
 
@@ -350,8 +363,75 @@ class EcranValidation(QWidget):
 
     def _maj_groupe(self):
         n = len(self.liste.selectedItems())
-        self.a_selection.setText('Valider les livres sélectionnés (%d)' % n)
-        self.a_selection.setEnabled(n > 0)
+        compte = ' (%d)' % n if n else ''
+        self.a_selection.setText('Valider la sélection' + compte)
+        self.a_rouvrir_sel.setText('Remettre la sélection à valider' + compte)
+        self.a_retirer.setText('Retirer la sélection du chantier%s…' % compte)
+        for a in (self.a_selection, self.a_rouvrir_sel, self.a_retirer):
+            a.setEnabled(n > 0)
+        self._maj_rouvrir()
+
+    def _maj_rouvrir(self):
+        """Le bouton « Remettre à valider » agit sur toute la sélection quand elle compte
+        plusieurs livres, sinon sur la notice affichée."""
+        if not self.modele:
+            return
+        sel = self._isbns_liste(True)
+        if len(sel) > 1:
+            n = sum(1 for i in sel if self.modele.chantier.etat(i) != 'a_valider')
+            self.b_rouvrir.setText('Remettre la sélection à valider (%d)' % n)
+            self.b_rouvrir.setVisible(n > 0)
+        else:
+            self.b_rouvrir.setText('Remettre à valider')
+            self.b_rouvrir.setVisible(bool(self.isbn) and
+                                      self.modele.chantier.etat(self.isbn) in ('validee', 'a_revoir'))
+
+    def _rouvrir(self):
+        if len(self._isbns_liste(True)) > 1:
+            self._valider_groupe('selection', 'a_valider')
+        else:
+            self._marquer('a_valider', suivant=False)
+
+    def _menu_liste(self, pos):
+        if not self.liste.selectedItems():
+            return
+        menu = QMenu(self.liste)
+        menu.addActions([self.a_selection, self.a_rouvrir_sel])
+        menu.addSeparator()
+        menu.addAction(self.a_retirer)
+        menu.exec(self.liste.viewport().mapToGlobal(pos))
+
+    def _retirer(self, confirmer=True):
+        """Retire les livres sélectionnés du chantier (notices, réponses et corrections)."""
+        if not self.modele:
+            return
+        isbns = self._isbns_liste(True)
+        if not isbns:
+            return
+        self._tout_enregistrer()
+        if confirmer:
+            n = len(isbns)
+            q = ('Retirer %d livre%s du chantier ?\n\nLeurs notices et vos corrections seront '
+                 'effacées. Pour les retrouver, il faudra saisir de nouveau leur ISBN et relancer '
+                 'la recherche.' % (n, 's' if n > 1 else ''))
+            if QMessageBox.question(self, 'Retirer du chantier', q) != QMessageBox.Yes:
+                return
+        # le livre suivant le dernier retiré devient le livre affiché
+        rangs = [r for r in range(self.liste.count()) if self.liste.item(r).isSelected()]
+        suivant = None
+        for r in range(max(rangs) + 1, self.liste.count()):
+            suivant = self.liste.item(r).data(Qt.UserRole)
+            break
+        if suivant is None:
+            for r in range(min(rangs) - 1, -1, -1):
+                suivant = self.liste.item(r).data(Qt.UserRole)
+                break
+        for isbn in isbns:
+            self.modele.chantier.retirer(isbn)
+        self.modele.rafraichir()
+        self.isbn = suivant
+        self.remplir_liste()
+        self.livres_changes.emit()
 
     def livres_pour(self, quoi):
         """ISBN concernés par une validation groupée, sans ceux déjà validés."""
@@ -372,7 +452,8 @@ class EcranValidation(QWidget):
         if etat == 'validee':
             isbns = self.livres_pour(quoi)
         else:
-            isbns = [i for i in self._isbns_liste(True) if self.modele.chantier.etat(i) != 'a_valider']
+            isbns = [i for i in self._isbns_liste(quoi == 'selection')
+                     if self.modele.chantier.etat(i) != 'a_valider']
         if not isbns:
             QMessageBox.information(self, 'Validation', 'Aucun livre à changer.') if confirmer else None
             return
@@ -415,6 +496,7 @@ class EcranValidation(QWidget):
         if isbn is None:
             self.entete.setText('')
             self.remarques.hide()
+            self._maj_rouvrir()
             self._chargement = False
             return
         m = self.modele
@@ -467,7 +549,7 @@ class EcranValidation(QWidget):
             self.libelles[cle].setToolTip(self._autres_versions(cle, vs, n, modifie))
         self._affiche = {cle: self._texte_editeur(cle) for cle in self._cles()}
         etat = m.chantier.etat(isbn)
-        self.b_rouvrir.setVisible(etat in ('validee', 'a_revoir'))
+        self._maj_rouvrir()
         self.b_annuler.setEnabled(bool(corr))
         self._chargement = False
 
