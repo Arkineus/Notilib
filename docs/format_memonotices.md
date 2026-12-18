@@ -225,7 +225,7 @@ BCDI a accepté lors des imports d'essai.
 
 ## Ce que Notilib écrit, et les écarts corrigés (version 0.1.2)
 
-| Point | Avant (0.1.1) | Export BCDI réel | Depuis 0.1.2 |
+| Point | Avant (0.1) | Export BCDI réel | Depuis 0.1.2 |
 |---|---|---|---|
 | Blocs AUTEURS | un seul bloc, pour le premier auteur | un bloc par auteur | un bloc par auteur, dans l'ordre, avec ses dates et son type |
 | Blocs EDITEURS | un seul bloc, pour le premier éditeur | un bloc par éditeur | un bloc par éditeur |

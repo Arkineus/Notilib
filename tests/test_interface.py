@@ -8,7 +8,8 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 sys.path.insert(0, os.path.dirname(__file__))
 pytest.importorskip('PySide6')
 
-from PySide6.QtCore import QCoreApplication  # noqa: E402
+from PySide6.QtCore import QCoreApplication, Qt  # noqa: E402
+from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
 from notilib.moteur import recherche  # noqa: E402
 from test_regression import charger_reponses  # noqa: E402
@@ -118,6 +119,17 @@ def test_parcours_complet(fenetre, qtbot, tmp_path, monkeypatch):
     v.liste.selectAll()
     v._valider_groupe('selection', confirmer=False)
     assert f.modele.chantier.compter()['validee'] == 5
+    # remettre plusieurs livres à valider avec le bouton du bas, qui suit la sélection
+    v.liste.clearSelection()
+    v.liste.item(0).setSelected(True); v.liste.item(1).setSelected(True)
+    assert v.b_rouvrir.text() == 'Remettre la sélection à valider (2)' and not v.b_rouvrir.isHidden()
+    monkeypatch.setattr('notilib.interface.ecran_validation.QMessageBox.question',
+                        lambda *a, **k: QMessageBox.Yes)
+    v.b_rouvrir.click()
+    assert f.modele.chantier.compter()['validee'] == 3
+    v.liste.selectAll()
+    v._valider_groupe('selection', confirmer=False)
+    assert f.modele.chantier.compter()['validee'] == 5
 
     f.nav.setCurrentRow(2)
     capture(f, '3_export')
@@ -140,5 +152,16 @@ def test_parcours_complet(fenetre, qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr('notilib.interface.ecran_reglages.QMessageBox.information', lambda *a, **k: None)
     f.reglages._enregistrer()
     assert any(f.modele.notice(i)['cote'].startswith('RO ') for i in LOT)
+
+    # retirer un livre du chantier depuis la validation (touche Suppr ou clic droit)
+    f.nav.setCurrentRow(1)
+    v.filtre.setCurrentIndex(0)
+    retire = v.liste.item(4).data(Qt.UserRole)
+    v.liste.clearSelection(); v.liste.item(4).setSelected(True)
+    assert v.a_retirer.isEnabled()
+    v.a_retirer.trigger()
+    assert retire not in f.modele.chantier.isbns() and v.liste.count() == 4
+    assert f.saisie.table.rowCount() == 4 and v.isbn is not None and v.isbn != retire
+    assert f.modele.chantier.compter()['total'] == 4
     f.fermer()
     capture(f, '0_accueil')
