@@ -2,12 +2,14 @@
 
 ## Le fichier produit
 
-- XML MémoNotices (DTD `mmnbcdi2009`, fournie dans `assets/`), encodé en ISO-8859-1,
-  sans déclaration DOCTYPE (comme les fichiers Mémoelectre).
-- Une `NOTICE_GENERALE` par livre, dans un bloc `NOTICES`.
-- La DTD officielle est ambiguë autour de `RESSOURCES` (refusée par les validateurs
-  stricts). Le script valide contre `assets/mmnbcdi2009_validation.dtd`, où seule cette
-  ambiguïté est levée ; le fichier n'utilise pas ces éléments.
+- XML MémoNotices écrit comme les exports de BCDI : encodage windows-1252, sans DOCTYPE,
+  une balise par ligne, fins de ligne Windows.
+- Une `NOTICE_GENERALE` par livre, chacune dans son bloc `NOTICES`.
+- Un bloc `AUTEURS` par auteur et un bloc `EDITEURS` par éditeur, dans l'ordre des listes
+  `AUTEURS_N` et `EDITEURS_N`.
+- Le fichier est contrôlé avec `notilib/donnees/mmnbcdi_reel.dtd`, relevée dans un export
+  BCDI réel de 11 691 notices. La DTD officielle `mmnbcdi2009` est plus stricte que BCDI.
+  Le détail est dans [format_memonotices.md](format_memonotices.md).
 
 ## Champs remplis
 
@@ -16,12 +18,12 @@
 | Type de document | TYPE_DOC_N | Texte imprimé (ou multi-support, cartographique) |
 | Cote | COTE_N | selon le manuel de cotation |
 | Édition | EDITION_N | mention d'édition |
-| ISBN, code-barres | ISBN_N, CODE_BARRE_N | ISBN-13 scanné |
-| Éditeurs | EDITEURS_N + EDITEURS | 2 éditeurs au plus |
+| ISBN, code-barres | ISBN_N, CODE_BARRE_N | ISBN-13 scanné (`9782070538515 /` et `9782070538515`) |
+| Éditeurs | EDITEURS_N + EDITEURS | 2 éditeurs au plus, un bloc EDITEURS chacun |
 | Collection | COLLECTION_N, COLLECTIONS, NO_COLLECTION_N, ISSN_N | série (fiction) ou collection éditoriale (documentaire) |
-| Langue | LANGUE_N | codes de la notice (Fre, Eng...) |
+| Langue | LANGUE_N | codes de la notice, écrits comme BCDI : `fre/`, `fre/eng/` |
 | Titre | TITRE_N, TITRE_NG_N | selon le manuel |
-| Auteurs, fonctions | AUTEURS_N, AUTEURS, FONCTIONS_N | 6 au plus ; dates du premier auteur |
+| Auteurs, fonctions | AUTEURS_N, AUTEURS, FONCTIONS_N | 6 au plus, un bloc AUTEURS chacun avec ses dates |
 | Collation | COLLATION_N | pagination, illustrations, format |
 | Notes | NOTES_N | saisies par la documentaliste |
 | Identifiant | IDENTITE_N | `BNF-cb...` quand la notice vient de la BnF |

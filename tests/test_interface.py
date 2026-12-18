@@ -128,7 +128,7 @@ def test_parcours_complet(fenetre, qtbot, tmp_path, monkeypatch):
     f.export._exporter()
     assert os.path.exists(sortie) and os.path.exists(sortie[:-4] + '_rapport.csv')
     assert 'ne respecte pas' not in f.export.resultat.text()
-    with open(sortie, encoding='iso-8859-1') as fh:
+    with open(sortie, encoding='windows-1252') as fh:
         xml = fh.read()
     assert 'D. Gray-Man' in xml and xml.count('<NOTICE_GENERALE>') == 5
     assert '<PUBLICS_N>' in xml

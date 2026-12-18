@@ -28,7 +28,7 @@ liste d'ISBN (scannés à la douchette, collés ou lus dans un fichier) en notic
 
 1. **Moteur séparé de l'interface** (fait) : interrogation BnF et Sudoc, règles du manuel
    devenues des réglages, chantiers enregistrés (on reprend le travail le lendemain),
-   export MémoNotices validé par la DTD et rapport CSV.
+   export MémoNotices conforme aux exports BCDI réels et rapport CSV.
 2. **Premier logiciel** (fait) : saisie à la douchette ou par liste, recherche en arrière-plan
    avec pause et reprise, liste des livres à voyants, notice corrigeable champ par champ
    (la cote suit), saisie manuelle des livres introuvables, export, réglages du manuel.
@@ -66,7 +66,9 @@ Organisation du code :
 | `notilib/moteur/assemblage.py` | Versions d'un livre, notice de départ, corrections manuelles par version |
 | `notilib/moteur/chantier.py` | Chantier enregistré dans un fichier SQLite |
 | `notilib/moteur/recherche.py` | Interrogation des catalogues pour tout un chantier, avec reprise |
-| `notilib/moteur/export.py` | Fichier MémoNotices (ISO-8859-1, DTD 2009) et rapport CSV |
+| `notilib/moteur/export.py` | Fichier MémoNotices (windows-1252, structure des exports BCDI) et rapport CSV |
+| `docs/format_memonotices.md` | Structure MémoNotices relevée dans un export BCDI réel, écarts avec la DTD officielle |
+| `outils/analyser_export.py` | Analyse d'un export BCDI pour vérifier cette structure |
 | `notilib/interface/` | Interface Qt : fenêtre, écrans Saisie, Validation, Export, Réglages |
 | `.github/workflows/windows.yml` | Tests, puis construction de la version portable Windows (PyInstaller) |
 

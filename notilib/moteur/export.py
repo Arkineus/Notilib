@@ -1,16 +1,21 @@
-"""Écriture du fichier MémoNotices (XML ISO-8859-1 pour BCDI) et du rapport CSV."""
+"""Écriture du fichier MémoNotices (XML windows-1252, comme les exports BCDI) et du rapport CSV."""
 from __future__ import annotations
 
 import csv
 import os
+import re
 
 from lxml import etree
 
 from . import regles as R
 
 DONNEES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'donnees')
-# La DTD officielle est ambiguë autour de RESSOURCES ; cette copie lève seulement cette ambiguïté.
-DTD_VALIDATION = os.path.join(DONNEES, 'mmnbcdi2009_validation.dtd')
+# Structure relevée dans un export BCDI réel (11 691 notices) : plus fiable que la DTD
+# officielle mmnbcdi2009, qui refuse par exemple les blocs AUTEURS répétés que BCDI écrit.
+DTD_VALIDATION = os.path.join(DONNEES, 'mmnbcdi_reel.dtd')
+# Encodage et en-tête des exports BCDI
+ENCODAGE = 'windows-1252'
+DECLARATION = '<?xml version="1.0" encoding="windows-1252" ?>'
 
 COLONNES_RAPPORT = ['ISBN', 'Source', 'Trouvé via ISBN-10', 'Catégorie', 'Cote', 'Titre',
                     'Collection (série ou éditoriale)', 'Corrigé à la main', 'Points à vérifier']
@@ -29,13 +34,22 @@ def valider(racine):
     return [str(e) for e in dtd.error_log.filter_from_errors()]
 
 
+def octets_bcdi(racine):
+    """Le fichier tel que BCDI l'écrit : windows-1252, une balise par ligne sans
+    indentation, fins de ligne Windows."""
+    corps = etree.tostring(racine, encoding='unicode', pretty_print=True)
+    corps = re.sub(r'(?m)^[ \t]+', '', corps).rstrip('\n')
+    texte = DECLARATION + '\n' + corps + '\n'
+    # un caractère absent de windows-1252 devient une référence numérique (&#...;)
+    return texte.replace('\n', '\r\n').encode(ENCODAGE, errors='xmlcharrefreplace')
+
+
 def ecrire_xml(notices, chemin, date_saisie=None):
     """Écrit le fichier à importer dans BCDI. Renvoie les erreurs DTD éventuelles."""
     racine = arbre_xml(notices, date_saisie)
     erreurs = valider(racine)
-    octets = etree.tostring(racine, encoding='ISO-8859-1', xml_declaration=True, pretty_print=True)
     with open(chemin, 'wb') as fh:
-        fh.write(octets)
+        fh.write(octets_bcdi(racine))
     return erreurs
 
 
